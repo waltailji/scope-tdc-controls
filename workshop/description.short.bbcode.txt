@@ -56,7 +56,7 @@ Optional TDC rate-of-turn knob (-3 to 3 deg/s) for firing while turning; pops up
 
 [h2]Torpedo tubes[/h2]
 SH3-style tube statuses, fore and aft rows: black = empty, grey = loaded, yellow = maintenance, blue = flooded, green = selected, red = firing.
-Click to select, double-click to flood or drain, right-click for Flood / Drain, outer door, Select and Launch; Ctrl+click fires a tube with its own launch lever.
+Click to select, double-click to flood or drain, right-click for Launch, outer door and Flood / Drain; Ctrl+click fires a tube with its own launch lever; hover a tube for its status and torpedo type.
 [b]Outer doors[/b]: open a flooded tube's door by hand (3 s, grey + swept away); tubes fire only with the door open, then stay flooded and empty (grey X) until you shut the door and drain them.
 
 [h2]Torpedo settings[/h2]
@@ -69,7 +69,7 @@ SH3-style torpedo settings window when a tube is selected:
 With the Torpedo Room mod installed, the settings are stored on each selected torpedo only ([url=https://steamcommunity.com/sharedfiles/filedetails/?id=3823181610]Torpedo Room[/url] recommended, not required).
 
 [h2]Torpedo run timers[/h2]
-A countdown per torpedo launched, near the top of the screen. Double-click one to watch that torpedo in the orbit camera.
+A countdown per torpedo launched, near the top of the screen. Hover one for the torpedo's type; double-click it to watch that torpedo in the orbit camera.
 
 [h2]Firing & direction selectors[/h2]
 The boat's rotary switches, with its own knob clicks:
@@ -105,6 +105,7 @@ Buttons above and below the stock periscope control run the scope fully up or do
 [*][b]Not following holds[/b] while a target is locked
 [*][b]Tube selection kept[/b] when hiding or showing the torpedo panel
 [*][b]Keep my scope bearing[/b] - a periscope comes back on the bearing you left it at (also after lock / unlock); works alongside Stop Moving My Scope
+[*][b]Stuck outer door[/b] - a tube's outer door saved part open is closed again when the game loads
 [/list]
 
 [h2]Details[/h2]
@@ -112,8 +113,10 @@ Buttons above and below the stock periscope control run the scope fully up or do
 [*]English and German (follows the game); pop-up help on every element
 [*]Windows move by dragging and resize with the corner grip; anchor icons link related windows
 [*]Windows take on the boat's red / blue lighting
-[*]Hidden while the game's menus are open and on the binoculars; stores nothing in your save
+[*]Hidden while the game's menus are open and on the binoculars
 [/list]
+
+[b]Save game compatible[/b]: works with an existing career and can be added or removed at any time. It stores no data of its own in your save.
 
 Built for UBOAT 2026.1 patch 21.
 

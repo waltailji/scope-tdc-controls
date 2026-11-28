@@ -173,6 +173,7 @@ namespace ScopeTdcControls
         }
 
         Func<string> pendingTip;
+        HoverRelay tipSource;   // the element the pop-up belongs to
         float pendingTipTime;
         bool tipShown;
 
@@ -1491,7 +1492,7 @@ namespace ScopeTdcControls
                 // under the pointer (e.g. the receiver row, not the TDC row) shows its tip
                 var innermost = e.pointerEnter != null ? e.pointerEnter.GetComponentInParent<HoverRelay>() : null;
                 if (innermost != null && innermost != this) return;
-                Owner.RequestTip(Tip);
+                Owner.RequestTip(Tip, this);
             }
 
             public void OnPointerExit(PointerEventData e)
@@ -1502,13 +1503,15 @@ namespace ScopeTdcControls
                 Owner.ReleaseTip(Tip);
                 // back onto a parent element that is still hovered (e.g. lamp -> counter)
                 var parent = transform.parent != null ? transform.parent.GetComponentInParent<HoverRelay>() : null;
-                if (parent != null && parent.Hovered && parent.Tip != null) Owner.RequestTip(parent.Tip);
+                if (parent != null && parent.Hovered && parent.Tip != null) Owner.RequestTip(parent.Tip, parent);
             }
 
+            // hidden or destroyed under the pointer: no "exit" comes, so drop its pop-up here
             void OnDisable()
             {
                 Hovered = false;
                 if (OnHover != null) OnHover(false);
+                if (Owner != null && Tip != null) Owner.ReleaseTip(Tip);
             }
         }
 
@@ -1635,10 +1638,11 @@ namespace ScopeTdcControls
             return d;
         }
 
-        void RequestTip(Func<string> tip)
+        void RequestTip(Func<string> tip, HoverRelay source)
         {
             if (!GyroConfig.Tooltips) return;
             pendingTip = tip;
+            tipSource = source;
             pendingTipTime = Time.unscaledTime + TipDelay;
             if (tipShown) ShowTipNow(); // moving between elements: switch immediately
         }
@@ -1651,6 +1655,7 @@ namespace ScopeTdcControls
         void HideTip()
         {
             pendingTip = null;
+            tipSource = null;
             tipShown = false;
             if (tipPanel != null) tipPanel.gameObject.SetActive(false);
         }
@@ -2092,6 +2097,8 @@ namespace ScopeTdcControls
             if (GyroConfig.ToggleKey != KeyCode.None && periscopeUI != null && !Typing && Input.GetKeyDown(GyroConfig.ToggleKey))
                 OnSidebarButton(!GyroConfig.ControlsVisible);
 
+            // safety net: the element is gone, hidden, or its window is: no pop-up left behind
+            if (pendingTip != null && (tipSource == null || !tipSource.isActiveAndEnabled || canvas == null || !canvas.enabled)) HideTip();
             if (pendingTip != null)
             {
                 if (!tipShown && Time.unscaledTime >= pendingTipTime) ShowTipNow();
