@@ -51,6 +51,7 @@ namespace ScopeTdcControls
         public static bool SingleTorpedoLaunchFix = true; // fire only the tubes selected when fire was pressed
         public static bool AutoSelectFloodedTube = false; // true = the game checks a tube when it floods (base game)
         public static bool TorpedoTimers = true;          // a countdown per torpedo launched, near the top of the screen
+        public static bool MapSolution = true;            // the game's torpedo solution preview on the map, from our TDC, while the launch lamp is green
         public static float TimersX = 0.75f, TimersY = 0.9f; // top centre of the timer stack, 0..1 of the screen from bottom-left
         public static bool EnhancedTubeHandling = true;   // tube outer doors by hand, fire only when open, tube stays flooded after a shot
         public static bool TdcOperatorRequired = true;    // false = TDC works without a crew member at it
@@ -231,6 +232,10 @@ EnhancedTubeHandling=true
 # true = each torpedo launched gets a run timer near the top of the screen, counting down
 #        from the time-to-impact counter (drag the timers to move them)
 TorpedoTimers=true
+# true = the game's torpedo solution preview (single shot or salvo) shows on the map
+#        while the launch lamp is green, worked out from the TDC alone
+# false = the game's preview as in the base game
+MapSolution=true
 # Top centre of the torpedo timers, 0..1 of screen width/height from bottom-left
 TimersX=0.75
 TimersY=0.9
@@ -602,6 +607,7 @@ DebugLog=false
                 case "autoselectfloodedtube": AutoSelectFloodedTube = Bool(v, AutoSelectFloodedTube); break;
                 case "enhancedtubehandling": EnhancedTubeHandling = Bool(v, EnhancedTubeHandling); break;
                 case "torpedotimers": TorpedoTimers = Bool(v, TorpedoTimers); break;
+                case "mapsolution": MapSolution = Bool(v, MapSolution); break;
                 case "timersx": TimersX = Mathf.Clamp01(Num(v, TimersX)); break;
                 case "timersy": TimersY = Mathf.Clamp01(Num(v, TimersY)); break;
                 case "tdcoperatorrequired": TdcOperatorRequired = Bool(v, TdcOperatorRequired); break;

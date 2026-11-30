@@ -1,4 +1,4 @@
-Scope TDC Controls  v1.6.5 (UBOAT 2026.1 patch 21)
+Scope TDC Controls  v1.6.6 (UBOAT 2026.1 patch 21)
 ===================================================
 
 SH3-style TDC readouts and controls in the periscope and UZO views.
@@ -198,9 +198,23 @@ Torpedo tubes (Rohranzeige): a compact window, by default above the bottom
   ("Launch!"), as with the game's fire key.
   The right-click menu offers only what can be done with the tube right now,
   as buttons, top to bottom: Launch, Open / Shut outer door, Flood / Drain
-  (Drain above the door on a fired tube still flooded); select a tube with a
-  left click, or on the firing selector.
-  Hover a tube for its state and what a click / double-click does. Drag to
+  (Drain above the door on a fired tube still flooded), Maintain torpedo,
+  Escalate maintenance;
+  select a tube with a left click, or on the firing selector.
+  Maintain torpedo: orders the game's torpedo maintenance (its "warm up the
+  torpedo" crew order), which a free torpedoman then carries out; a
+  maintained torpedo is less likely to be a dud for a while. Offered when
+  the game would take the order: the tube loaded and not flooded, and the
+  torpedo never maintained or past 20 % of its maintenance time.
+  Escalate maintenance: while the order waits for a crewman and a crewman
+  the game would let do it is asleep, wakes the most rested of them and
+  gives him the order directly (as when you select a crewman and order him),
+  replacing the waiting one. Its pop-up names him, and warns when silent
+  running is on (the crew leave noisy work alone then; this overrides it).
+  Hover a tube for its state, its torpedo and that torpedo's maintenance:
+  needed; ordered (waiting for a crewman, or who is on his way); in progress
+  (unloading, warming, reloading); complete or available, with the time left.
+  And what a click / double-click does. Drag to
   move, resize with the corner grip. Shown or hidden with the Rohranzeige (Torpedo
   tubes) check box.
 
@@ -248,6 +262,19 @@ Launch lever (T-Abf.-Schalter): a narrow window right of the firing selector
            (On the boat only the named station is live, bridge for the UZO,
            tower for the attack periscope; for now either one powers it.)
   Shown or hidden with the Abfeuerhebel (Launch lever) check box.
+  Map (setting "Show our torpedo solution on map", on by default): while the
+  lamp is green (or amber), the game's own torpedo solution preview shows on
+  the map - the wedge from the selected tubes along the set gyro angle, a fan
+  for a salvo - as it otherwise does only with the game's torpedo panel open.
+  It is worked out from the TDC alone: the target is where the TDC's bearing
+  and range put it, running on the course its angle on the bow gives at its
+  set speed, met by a torpedo at the TDC's torpedo speed. For a salvo the
+  fan is as wide as the boat will fire it: the spread angle set on the tube
+  group, times one less than the number of checked flooded tubes. No target
+  needs to be selected, and the game's own estimates (stadimeter, chronometer, course
+  tool) are not used or changed: the wedge shows what the TDC is set to,
+  right or wrong. The game's "disable torpedo solution previews" setting
+  still turns it off. Off: the preview as in the base game.
 
 Torpedo run timers (setting "Torpedo run timers", on by default): each
   torpedo launched gets a row near the top of the screen with a torpedo and a
@@ -274,6 +301,19 @@ game's raise/lower control and these buttons; the keys still raise and lower
 the periscope.
 
 Version history
+  1.6.6 Tube indicator: "Maintain torpedo" in a tube's right-click menu orders
+       the game's torpedo maintenance (warm-up) for a free torpedoman;
+       "Escalate maintenance" wakes a capable sleeping crewman to do it now.
+       The tube's pop-up shows the torpedo's maintenance (needed, ordered and
+       who is on the way, in progress and its step, or complete / available
+       with the time left).
+       Map: the game's torpedo solution preview (single shot or salvo) shows
+       while the launch lamp is green, without opening the game's torpedo
+       panel, worked out from the TDC alone (setting "Show our torpedo
+       solution on map", on by default).
+       Fix: the gyro angle counter crept down the screen when placed near the
+       top: the keep-on-screen check counted the digits hidden inside the
+       drums.
   1.6.5 Fix: torpedo run timers stayed on screen after loading another save
        game; they are now cleared when a game loads or you leave it.
   1.6.4 Fix: a pop-up could stay stuck to the mouse cursor (e.g. the title's

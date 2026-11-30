@@ -363,6 +363,8 @@ namespace ScopeTdcControls
             var stored = l.Torpedo;
             string kind = stored != null ? TorpedoTypeName(stored.name) : "";
             if (kind.Length > 0) sb.Append('\n').Append(Strings.TorpedoWord).Append(": ").Append(kind);
+            string maint = MaintenanceText(l);
+            if (maint.Length > 0) sb.Append('\n').Append(Strings.MaintLabel).Append(": ").Append(maint);
             if (TubeDoors.Enabled && TubeDoors.Wet(l))
             {
                 var door = TubeDoors.Door(l);

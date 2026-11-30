@@ -175,6 +175,16 @@ namespace ScopeTdcControls
         public static string OptEnhancedTubes { get { return T("Erweiterte Torpedorohr-Bedienung", "Enhanced torpedo tube handling"); } }
         public static string OptTorpedoTimers { get { return T("Torpedo-Laufzeituhren", "Torpedo run timers"); } }
 
+        public static string OptMapSolution { get { return T("Unsere Torpedolösung auf der Karte zeigen", "Show our torpedo solution on map"); } }
+        public static string TipOptMapSolution
+        {
+            get
+            {
+                return T("<b>Unsere Torpedolösung auf der Karte zeigen</b>\nAn: Solange die Bereitschaftslampe am Abfeuerhebel grün ist, zeigt die Karte die Torpedolösung des Spiels (einzelner Schuss oder Fächer), ohne dass sein Torpedo-Fenster offen sein muss. Sie kommt allein aus dem Vorhaltrechner: das Ziel steht, wo seine Peilung und Entfernung es hinsetzen, und läuft, wie Lage und Fahrt es sagen. Kein Ziel muss ausgewählt sein; was sie zeigt, ist, was eingestellt ist, richtig oder falsch. Die Spieleinstellung, die Lösungsvorschauen abschaltet, gilt weiter.\nAus: die Vorschau wie im Grundspiel.",
+                         "<b>Show our torpedo solution on map</b>\nOn: while the launch lever's ready lamp is green, the map shows the game's torpedo solution preview (single shot or salvo) without its torpedo panel open. It comes from the TDC alone: the target is where its bearing and range put it, running as its angle on the bow and speed say. No target needs to be selected; what it shows is what is set, right or wrong. The game's setting that turns off solution previews still applies.\nOff: the preview as in the base game.");
+            }
+        }
+
         public static string TipOptTorpedoTimers
         {
             get
@@ -671,6 +681,30 @@ namespace ScopeTdcControls
         public static string TubeWetEmpty { get { return T("Leer, noch geflutet (lenzen vor dem Nachladen)", "Empty, still flooded (drain before reloading)"); } }
         public static string TubeDoorLabel { get { return T("Mündungsklappe", "Outer door"); } }
         public static string TorpedoWord { get { return T("Torpedo", "Torpedo"); } }
+        public static string MaintLabel { get { return T("Wartung", "Maintenance"); } }
+        public static string MaintNeeded { get { return T("<color=#f2cc1a>nötig</color>", "<color=#f2cc1a>needed</color>"); } }
+        public static string MaintWaiting { get { return T("befohlen (wartet auf einen Mann)", "ordered (waiting for a crewman)"); } }
+        public static string MaintOnTheWay(string who)
+        {
+            if (string.IsNullOrEmpty(who)) return T("befohlen (ein Mann ist unterwegs)", "ordered (a crewman is on the way)");
+            return T("befohlen (" + who + " ist unterwegs)", "ordered (" + who + " on the way)");
+        }
+        /// <summary>At work; step = the game's warm-up stage (1 unloading, 2 warming, 3 reloading; else none shown).</summary>
+        public static string MaintWorking(int step)
+        {
+            switch (step)
+            {
+                case 1: return T("läuft (Ausladen)", "in progress (unloading)");
+                case 2: return T("läuft (Vorwärmen)", "in progress (warming)");
+                case 3: return T("läuft (Wiederladen)", "in progress (reloading)");
+                default: return T("läuft", "in progress");
+            }
+        }
+        public static string MaintDone(string left) { return T("abgeschlossen (noch " + left + ")", "complete (" + left + " left)"); }
+        public static string UnderAnHour { get { return T("unter 1 Stunde", "under 1 hour"); } }
+        public static string AboutHours(int n) { return T("etwa " + n + (n == 1 ? " Stunde" : " Stunden"), "about " + n + (n == 1 ? " hour" : " hours")); }
+        public static string AboutDays(int n) { return T("etwa " + n + (n == 1 ? " Tag" : " Tage"), "about " + n + (n == 1 ? " day" : " days")); }
+        public static string MaintRenewable(string left) { return T("verfügbar (noch " + left + ")", "available (" + left + " left)"); }
         public static string TimerDoubleClick { get { return T("Doppelklick: Kamera auf diesen Torpedo", "Double-click: camera on this torpedo"); } }
         public static string DoorShut { get { return T("zu", "shut"); } }
         public static string DoorOpening { get { return T("öffnet …", "opening …"); } }
@@ -691,6 +725,27 @@ namespace ScopeTdcControls
         public static string MenuLaunch { get { return T("Ausstoßen", "Launch"); } }
         public static string LeverDoorNotOpen { get { return T("<color=#e07060>Mündungsklappe nicht offen</color> (Rechtsklick auf das Rohr in der Rohranzeige)", "<color=#e07060>Outer door not open</color> (right-click the tube in the tube indicator)"); } }
         public static string MenuNothing { get { return T("Gerade nichts zu tun", "Nothing to do right now"); } }
+        public static string MenuMaintain { get { return T("Torpedo warten", "Maintain torpedo"); } }
+        public static string MenuEscalate { get { return T("Wartung dringend", "Escalate maintenance"); } }
+        public static string TipMenuEscalate(string who, bool silentRunning)
+        {
+            string de = "Weckt " + (string.IsNullOrEmpty(who) ? "einen schlafenden Mann" : who) + ", der diesen Torpedo sofort wartet (ein direkter Befehl, wie wenn Sie ihn auswählen). Der wartende Befehl wird ersetzt.";
+            string en = "Wakes " + (string.IsNullOrEmpty(who) ? "a sleeping crewman" : who) + " to service this torpedo now (a direct order, as when you select him). It replaces the waiting order.";
+            if (silentRunning)
+            {
+                de += "\n<color=#f2cc1a>Schleichfahrt ist an: die Wartung macht Lärm.</color>";
+                en += "\n<color=#f2cc1a>Silent running is on: the maintenance makes noise.</color>";
+            }
+            return T(de, en);
+        }
+        public static string TipMenuMaintain
+        {
+            get
+            {
+                return T("Befiehlt die Wartung dieses Torpedos (das Vorwärmen des Spiels): ein freier Torpedomann übernimmt sie. Ein gewarteter Torpedo versagt eine Zeit lang seltener.",
+                         "Orders this torpedo's maintenance (the game's warm-up): a free torpedoman takes it on. A maintained torpedo is less likely to be a dud for a while.");
+            }
+        }
         public static string MenuDoorOpen { get { return T("Mündungsklappe auf", "Open outer door"); } }
         public static string MenuDoorClose { get { return T("Mündungsklappe zu", "Shut outer door"); } }
         public static string TipMenuDoorOpen

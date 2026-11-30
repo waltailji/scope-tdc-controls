@@ -26,6 +26,7 @@ namespace ScopeTdcControls
         int lastScreenW, lastScreenH;
         readonly List<DragRelay> relayScratch = new List<DragRelay>();
         readonly List<Graphic> graphicScratch = new List<Graphic>();
+        readonly List<RectMask2D> maskScratch = new List<RectMask2D>();
         readonly Dictionary<DragRelay, int> movesSoFar = new Dictionary<DragRelay, int>(); // a window that won't move isn't pushed forever
 
         void ScheduleOnScreenCheck(float delay)
@@ -109,7 +110,11 @@ namespace ScopeTdcControls
 
         /// <summary>
         /// The area a window covers on the canvas: everything drawn in it that is shown (the rows
-        /// hanging under the gyro counter included; the settings drop-down left out).
+        /// hanging under the gyro counter included; the settings drop-down left out). Each graphic
+        /// counts only as far as the masks it sits in let it show: a digit drum's strip holds all
+        /// eleven digits, the ones above and below the window hidden by the drum's mask, and
+        /// counting those made a counter near the top edge look partly off screen (and pushed it
+        /// down a little more each time).
         /// </summary>
         bool ShownRect(RectTransform root, out Rect r)
         {
@@ -125,19 +130,49 @@ namespace ScopeTdcControls
                 if (tipPanel != null && g.transform.IsChildOf(tipPanel)) continue;
                 var rt = g.rectTransform;
                 if (rt.rect.width <= 0f || rt.rect.height <= 0f) continue;
-                rt.GetWorldCorners(corners);
-                for (int i = 0; i < 4; i++)
+                Rect gr;
+                if (!CanvasRectOf(rt, out gr)) continue;
+                // clipped by every mask it sits in
+                maskScratch.Clear();
+                rt.GetComponentsInParent(false, maskScratch);
+                bool hidden = false;
+                foreach (var m in maskScratch)
                 {
-                    Vector3 p = canvasRect.InverseTransformPoint(corners[i]);
-                    if (float.IsNaN(p.x) || float.IsNaN(p.y)) continue;
-                    xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x);
-                    yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
-                    any = true;
+                    if (m == null || !m.enabled) continue;
+                    Rect mr;
+                    if (!CanvasRectOf(m.rectTransform, out mr)) continue;
+                    float x0 = Mathf.Max(gr.xMin, mr.xMin), x1 = Mathf.Min(gr.xMax, mr.xMax);
+                    float y0 = Mathf.Max(gr.yMin, mr.yMin), y1 = Mathf.Min(gr.yMax, mr.yMax);
+                    if (x1 <= x0 || y1 <= y0) { hidden = true; break; }
+                    gr = Rect.MinMaxRect(x0, y0, x1, y1);
                 }
+                if (hidden) continue;
+                xMin = Mathf.Min(xMin, gr.xMin); xMax = Mathf.Max(xMax, gr.xMax);
+                yMin = Mathf.Min(yMin, gr.yMin); yMax = Mathf.Max(yMax, gr.yMax);
+                any = true;
             }
             if (!any) return false;
             r = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
             return true;
+        }
+
+        /// <summary>A rect transform's bounds in canvas units.</summary>
+        bool CanvasRectOf(RectTransform rt, out Rect r)
+        {
+            r = new Rect();
+            rt.GetWorldCorners(corners);
+            float xMin = float.MaxValue, yMin = float.MaxValue, xMax = float.MinValue, yMax = float.MinValue;
+            bool any = false;
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = canvasRect.InverseTransformPoint(corners[i]);
+                if (float.IsNaN(p.x) || float.IsNaN(p.y)) continue;
+                xMin = Mathf.Min(xMin, p.x); xMax = Mathf.Max(xMax, p.x);
+                yMin = Mathf.Min(yMin, p.y); yMax = Mathf.Max(yMax, p.y);
+                any = true;
+            }
+            if (any) r = Rect.MinMaxRect(xMin, yMin, xMax, yMax);
+            return any;
         }
     }
 }

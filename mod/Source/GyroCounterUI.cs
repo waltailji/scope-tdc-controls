@@ -954,7 +954,7 @@ namespace ScopeTdcControls
             settingsContent.anchoredPosition = Vector2.zero;
             checkRowH = SetRowH; checkRowGap = SetRowGap;
 
-            string[] labels = { Strings.OptShowReceiver, Strings.OptActiveReceiverOnly, Strings.OptShowParallax, Strings.OptAutoReceiver, Strings.OptAutoParallax, Strings.OptAutoSelectTube, Strings.OptEnhancedTubes, Strings.OptTorpedoTimers, Strings.OptAutoSpread, Strings.OptKeepScopeBearing, Strings.OptTrueOnBinoculars, Strings.OptHideStockElevator, Strings.OptTintPanels, Strings.OptRealisticTdc, Strings.OptRealisticSync, Strings.OptRealisticFire, Strings.OptTdcOperator, Strings.OptVoiceCallouts, Strings.OptCtrlDrag, Strings.HotkeyPress, Strings.HotkeyPrefix + "RightControl" };
+            string[] labels = { Strings.OptShowReceiver, Strings.OptActiveReceiverOnly, Strings.OptShowParallax, Strings.OptAutoReceiver, Strings.OptAutoParallax, Strings.OptAutoSelectTube, Strings.OptEnhancedTubes, Strings.OptTorpedoTimers, Strings.OptMapSolution, Strings.OptAutoSpread, Strings.OptKeepScopeBearing, Strings.OptTrueOnBinoculars, Strings.OptHideStockElevator, Strings.OptTintPanels, Strings.OptRealisticTdc, Strings.OptRealisticSync, Strings.OptRealisticFire, Strings.OptTdcOperator, Strings.OptVoiceCallouts, Strings.OptCtrlDrag, Strings.HotkeyPress, Strings.HotkeyPrefix + "RightControl" };
             float inner = 0f;
             foreach (var s in labels) inner = Mathf.Max(inner, Mathf.Ceil(TextWidth(font, s, CtlFont)) + 26f);
 
@@ -996,6 +996,10 @@ namespace ScopeTdcControls
                 () => GyroConfig.TorpedoTimers,
                 v => { GyroConfig.TorpedoTimers = v; GyroConfig.Save("TorpedoTimers", v); },
                 () => Strings.TipOptTorpedoTimers);
+            MakeCheck(font, Strings.OptMapSolution, ref y, inner,
+                () => GyroConfig.MapSolution,
+                v => { GyroConfig.MapSolution = v; GyroConfig.Save("MapSolution", v); },
+                () => Strings.TipOptMapSolution);
             MakeCheck(font, Strings.OptAutoSpread, ref y, inner,
                 () => GyroConfig.AutoSpread,
                 v => { GyroConfig.AutoSpread = v; GyroConfig.Save("AutoSpread", v); HideTip(); },
@@ -2088,6 +2092,7 @@ namespace ScopeTdcControls
             }
             PeriscopeTravel.Tick();
             VoiceCallouts.Tick();
+            MapSolutionPreview.Tick();
             TickTypedEntries();
 
             if (capturingKey) { CaptureHotkey(); return; } // the next key pressed becomes the hotkey

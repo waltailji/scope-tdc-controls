@@ -223,6 +223,25 @@ namespace ScopeTdcControls
             return null;
         }
 
+        /// <summary>
+        /// The launch lamp would be green (or amber: launching): powered, a checked tube flooded
+        /// with its outer door open, and none of the red reasons. Worked out afresh, so it holds
+        /// with the windows hidden too (on the map). For the game's solution preview there.
+        /// </summary>
+        internal static TorpedoCalculator TdcForMap() { return Tdc(); }
+        internal static PlayerShip ShipForMap() { return instance != null ? instance.Ship() : null; }
+
+        internal static bool LaunchReady()
+        {
+            var ui = instance;
+            if (ui == null) return false;
+            var ship = ui.Ship();
+            if (ship == null) return false;
+            if (ship.IsPreparingToLaunchTorpedoes) return LeverEnergized();
+            string ready; bool blocking;
+            return ui.LeverProblem(ship, out ready, out blocking) == null;
+        }
+
         const float MaxGyroAngle = 135f; // the gyro setting gear stops at ±135° from the tube axis
 
         /// <summary>

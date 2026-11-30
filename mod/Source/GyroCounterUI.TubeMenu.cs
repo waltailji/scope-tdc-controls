@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using HarmonyLib;
 using TMPro;
 using UBOAT.Game.Scene.Characters;
+using UBOAT.Game.Scene.Characters.Actions;
+using CrewActivator = UBOAT.Game.Scene.Characters.Activators.Activator;
 using UBOAT.Game.Scene.Items;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,6 +19,11 @@ namespace ScopeTdcControls
     ///      Flood / Drain (whichever applies, as a double-click does; drain only with the outer door shut),
     ///      Open / Shut outer door (flooded tubes, TubeDoors.cs),
     ///      Launch (flooded tubes): pulls the tube's own launch lever in the torpedo room;
+    ///      Maintain torpedo (when the game's own "warm up the torpedo" order can be given):
+    ///        queued for the crew as the game's order buttons do, so a free torpedoman takes it;
+    ///      Escalate maintenance (ordered, no one on it, a capable crewman asleep): the most rested
+    ///        sleeper the game would let do it gets the order directly, as when you order a
+    ///        selected crewman, and wakes to do it;
     ///  - Ctrl+click a tube: Launch straight away.
     /// The lever (TorpedoLauncherLaunchLever.Launch) fires that tube on its tube group's set gyro
     /// angle, with the torpedo depth and speed set, exactly as when the lever is pulled in the
@@ -29,7 +37,7 @@ namespace ScopeTdcControls
         RectTransform tubeMenu, tubeMenuBlocker;
         TubeDot tubeMenuDot;
         TextMeshProUGUI tubeMenuTitle, tubeMenuNone;
-        MenuItem menuFlood, menuDoor, menuLaunch;
+        MenuItem menuFlood, menuDoor, menuLaunch, menuMaintain, menuEscalate;
         readonly List<MenuItem> menuItems = new List<MenuItem>();
 
         // the menu's own colours: slate blue, the launch button red
@@ -131,6 +139,219 @@ namespace ScopeTdcControls
             catch (Exception e) { if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " launch callout: " + e.Message); }
         }
 
+        // ------------------------------------------------------------------ torpedo maintenance
+
+        // The game's torpedo maintenance is its "warm up the torpedo" crew action
+        // (WarmUpTorpedoAction, on the torpedo's own activator): it can be ordered once the
+        // torpedo's maintenance has run 20 % of its time (or it was never done), with the tube
+        // loaded and not flooded. Done, it lowers the torpedo's dud chance for a while.
+        const float MaintainFrom = 0.2f;   // WarmUpTorpedoAction.GetState: MaintenanceCooldownProgress > 0.2
+
+        static StoredTorpedo TubeTorpedo(ExtendedTorpedoLauncher l)
+        {
+            var t = l != null ? l.Torpedo as StoredTorpedo : null;
+            return t != null && !(t is StoredMinePacket) ? t : null;
+        }
+
+        // the maintenance orders given from the menu, per tube (followed until done)
+        static readonly Dictionary<ExtendedTorpedoLauncher, CharacterAction> maintOrders = new Dictionary<ExtendedTorpedoLauncher, CharacterAction>();
+
+        enum MaintPhase { None, Waiting, OnTheWay, Working }
+
+        /// <summary>
+        /// Where a maintenance of this tube's torpedo stands: none; ordered with no one on it yet;
+        /// a crewman assigned and on his way; or at work (step: the game's warm-up stage, 1-3).
+        /// The order is the menu's own (kept), or one a crewman is carrying out (each crewman's
+        /// current action: the crew also start it by themselves), or one waiting in the crew's queue.
+        /// </summary>
+        static MaintPhase MaintenanceState(ExtendedTorpedoLauncher l, out string crewman, out int step)
+        {
+            crewman = null;
+            step = 0;
+            var t = TubeTorpedo(l);
+            if (t == null) return MaintPhase.None;
+            bool working = l.CurrentState == TorpedoLauncher.State.Preheating;
+            var act = t.GetComponent<CrewActivator>();
+            CharacterAction order = null;
+            PlayableCharacter who = null;
+            if (act != null)
+            {
+                CharacterAction mine;
+                if (maintOrders.TryGetValue(l, out mine))
+                {
+                    if (mine != null && ReferenceEquals(mine.Activator, act) && (int)mine.Stage != 3) order = mine; // not Completed
+                    else maintOrders.Remove(l);
+                }
+                var crew = Get<PlayerCrew>();
+                if (crew != null)
+                {
+                    var people = crew.Characters;
+                    if (people != null)
+                        foreach (var c in people)
+                        {
+                            if (c == null) continue;
+                            var a = c.Action;
+                            if (a is WarmUpTorpedoAction && ReferenceEquals(a.Activator, act)) { who = c; order = order ?? a; break; }
+                        }
+                    if (order == null && crew.GlobalActionQueue != null && crew.GlobalActionQueue.Actions != null)
+                        foreach (var a in crew.GlobalActionQueue.Actions)
+                            if (a is WarmUpTorpedoAction && ReferenceEquals(a.Activator, act)) { order = a; break; }
+                }
+            }
+            if (order == null && !working) return MaintPhase.None;
+            if (who == null)
+            {
+                var single = order as SingleCharacterAction;
+                if (single != null) who = single.Character;
+            }
+            if (who != null) crewman = who.Name;
+            if (order is WarmUpTorpedoAction)
+            {
+                try { step = (int)Traverse.Create(order).Field("warmingStage").GetValue(); } catch { step = 0; }
+            }
+            if (working || (step >= 1 && step <= 3)) return MaintPhase.Working; // Unloading, Warming, Loading
+            return who != null ? MaintPhase.OnTheWay : MaintPhase.Waiting;
+        }
+
+        /// <summary>Maintenance ordered and not yet started, or a crewman already at it.</summary>
+        static bool MaintenanceUnderway(ExtendedTorpedoLauncher l)
+        {
+            string who; int step;
+            return MaintenanceState(l, out who, out step) != MaintPhase.None;
+        }
+
+        /// <summary>The game would take a "warm up the torpedo" order for this tube's torpedo now.</summary>
+        static bool CanMaintain(ExtendedTorpedoLauncher l)
+        {
+            try
+            {
+                var t = TubeTorpedo(l);
+                if (t == null || l.CurrentState != TorpedoLauncher.State.Loaded) return false;
+                if (!(t.MaintenanceCooldownProgress > MaintainFrom)) return false;
+                if (MaintenanceUnderway(l)) return false;
+                var act = t.GetComponent<CrewActivator>();
+                if (act == null) return false;
+                var info = act.GetActionInfo<WarmUpTorpedoAction>(null, true);
+                return info.ActionTemplate != null && (int)info.State == 3; // Enabled
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Queue the game's "warm up the torpedo" order: a free torpedoman takes it.</summary>
+        static void OrderMaintenance(ExtendedTorpedoLauncher l)
+        {
+            if (!CanMaintain(l)) return;
+            var t = TubeTorpedo(l);
+            var act = t.GetComponent<CrewActivator>();
+            var info = act.GetActionInfo<WarmUpTorpedoAction>(null, true);
+            var crew = Get<PlayerCrew>();
+            if (info.ActionTemplate == null || crew == null || crew.GlobalActionQueue == null) return;
+            var order = info.ActionTemplate.Duplicate(act);
+            order.IsDirectPlayerOrder = true;
+            crew.GlobalActionQueue.Add(order); // as the game's own order buttons (CharacterSwitchDeviceUI)
+            maintOrders[l] = order;            // followed: who takes it, and how far it has got
+            if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " torpedo maintenance ordered for tube '" + l.name + "'");
+        }
+
+        /// <summary>
+        /// The crewman "Escalate maintenance" would wake: asleep (the game's own test: his action is
+        /// its sleep action, which can be stopped), and one the game's maintenance order accepts
+        /// (its check for a given crewman, as the interaction wheel runs it); the most rested of them.
+        /// </summary>
+        static PlayableCharacter MaintenanceSleeper(ExtendedTorpedoLauncher l)
+        {
+            try
+            {
+                var t = TubeTorpedo(l);
+                var act = t != null ? t.GetComponent<CrewActivator>() : null;
+                var crew = Get<PlayerCrew>();
+                if (act == null || crew == null || crew.Characters == null) return null;
+                var template = act.GetActionInfo<WarmUpTorpedoAction>(null, true).ActionTemplate;
+                if (template == null) return null;
+                PlayableCharacter best = null;
+                foreach (var c in crew.Characters)
+                {
+                    if (c == null) continue;
+                    var a = c.Action;
+                    if (!(a is SleepAction || a is AccommodationSleepAction) || !a.CanBeStopped) continue;
+                    var state = template.GetState(act, c, false, true, UBOAT.Game.Scene.Characters.Activators.ActionContext.Normal);
+                    if (state.ActionState != ActionState.Enabled) continue;
+                    if (best == null || c.Energy > best.Energy) best = c;
+                }
+                return best;
+            }
+            catch { return null; }
+        }
+
+        static bool CanEscalate(ExtendedTorpedoLauncher l)
+        {
+            string who; int step;
+            return MaintenanceState(l, out who, out step) == MaintPhase.Waiting && MaintenanceSleeper(l) != null;
+        }
+
+        /// <summary>Silent running is on (the crew leave noisy work like torpedo maintenance alone then).</summary>
+        static bool SilentRunning()
+        {
+            try { return Traverse.Create(typeof(WarmUpTorpedoAction)).Field("silentRunningController").Property("IsSilentRunningEnabled").GetValue<bool>(); }
+            catch { return false; }
+        }
+
+        /// <summary>Wake the sleeper and give him the order directly; the waiting order leaves the crew's queue.</summary>
+        static void EscalateMaintenance(ExtendedTorpedoLauncher l)
+        {
+            if (!CanEscalate(l)) return;
+            var sleeper = MaintenanceSleeper(l);
+            var t = TubeTorpedo(l);
+            var act = t.GetComponent<CrewActivator>();
+            var template = act.GetActionInfo<WarmUpTorpedoAction>(null, true).ActionTemplate;
+            var crew = Get<PlayerCrew>();
+            if (sleeper == null || template == null || crew == null) return;
+            // the waiting order(s) for this torpedo out of the crew's queue: done once, by him
+            var queue = crew.GlobalActionQueue;
+            if (queue != null && queue.Actions != null)
+                foreach (var a in queue.Actions.ToArray())
+                    if (a is WarmUpTorpedoAction && ReferenceEquals(a.Activator, act)) queue.Remove(a, false);
+            maintOrders.Remove(l);
+            var order = template.Duplicate(act);
+            order.IsDirectPlayerOrder = true;
+            sleeper.ActionQueue.Add(order); // his own queue, as the game's interaction wheel orders a selected crewman
+            maintOrders[l] = order;
+            Debug.Log(ScopeTdcControlsMod.Tag + " torpedo maintenance escalated for tube '" + l.name + "': " + sleeper.Name + " woken to do it");
+        }
+
+        /// <summary>The torpedo's maintenance for the tube pop-up ("" for none, e.g. a mine or an empty tube).</summary>
+        static string MaintenanceText(ExtendedTorpedoLauncher l)
+        {
+            try
+            {
+                var t = TubeTorpedo(l);
+                if (t == null) return "";
+                string who; int step;
+                switch (MaintenanceState(l, out who, out step))
+                {
+                    case MaintPhase.Waiting: return Strings.MaintWaiting;
+                    case MaintPhase.OnTheWay: return Strings.MaintOnTheWay(who);
+                    case MaintPhase.Working: return Strings.MaintWorking(step);
+                }
+                if (!t.IsMaintained) return Strings.MaintNeeded;
+                float p = t.MaintenanceCooldownProgress;
+                float left = (1f - p) * (float)t.MaintenanceCooldown; // game seconds
+                if (!(left > 0f)) return Strings.MaintNeeded;
+                string time = DurationText(left);
+                return p > MaintainFrom ? Strings.MaintRenewable(time) : Strings.MaintDone(time);
+            }
+            catch { return ""; }
+        }
+
+        /// <summary>A maintenance interval, roughly: "under 1 hour", "about 5 hours", "about 11 days".</summary>
+        static string DurationText(float seconds)
+        {
+            float hours = seconds / 3600f;
+            if (hours < 1f) return Strings.UnderAnHour;
+            if (hours < 23.5f) return Strings.AboutHours(Mathf.Max(1, Mathf.RoundToInt(hours)));
+            return Strings.AboutDays(Mathf.Max(1, Mathf.RoundToInt(hours / 24f)));
+        }
+
         /// <summary>The door is open or on its way: the menu offers to shut it.</summary>
         static bool DoorOpening(ExtendedTorpedoLauncher l)
         {
@@ -201,6 +422,12 @@ namespace ScopeTdcControls
             if (TubeDoors.Enabled)
                 menuDoor = MenuButton(font, () => ToggleDoor(dot), () => DoorOpening(dot.Launcher) ? Strings.TipMenuDoorClose : Strings.TipMenuDoorOpen);
             menuFlood = MenuButton(font, () => { if (CanFlood(dot.Launcher)) ToggleTubeFlood(dot); }, () => WillDrain(dot.Launcher) ? Strings.TipMenuDrain : Strings.TipMenuFlood);
+            menuMaintain = MenuButton(font, () => OrderMaintenance(dot.Launcher), () => Strings.TipMenuMaintain);
+            menuEscalate = MenuButton(font, () => EscalateMaintenance(dot.Launcher), () =>
+            {
+                var s = MaintenanceSleeper(dot.Launcher);
+                return Strings.TipMenuEscalate(s != null ? s.Name : null, SilentRunning());
+            });
 
             // top-left corner at the pointer, kept on screen (room for every button, however many show)
             tubeMenu.sizeDelta = new Vector2(MenuW + MenuPad * 2f, MenuHeight(menuItems.Count));
@@ -286,6 +513,8 @@ namespace ScopeTdcControls
             if (menuDoor != null)
                 PaintMenuItem(menuDoor, DoorOpening(l) ? Strings.MenuDoorClose : Strings.MenuDoorOpen, TubeDoors.CanOpen(l) || TubeDoors.CanClose(l));
             PaintMenuItem(menuLaunch, Strings.MenuLaunch, CanLaunch(l));
+            PaintMenuItem(menuMaintain, Strings.MenuMaintain, CanMaintain(l));
+            PaintMenuItem(menuEscalate, Strings.MenuEscalate, CanEscalate(l));
 
             // only the buttons that can be used, stacked under the title
             float y = -MenuPad - MenuTitleH - MenuBtnGap;
@@ -319,7 +548,7 @@ namespace ScopeTdcControls
             if (tubeMenuBlocker != null) Destroy(tubeMenuBlocker.gameObject);
             tubeMenu = tubeMenuBlocker = null;
             tubeMenuDot = null;
-            menuFlood = menuDoor = menuLaunch = null;
+            menuFlood = menuDoor = menuLaunch = menuMaintain = menuEscalate = null;
             menuItems.Clear();
             tubeMenuNone = null;
             HideTip();
