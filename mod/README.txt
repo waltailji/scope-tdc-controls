@@ -1,4 +1,4 @@
-Scope TDC Controls  v1.6.4 (UBOAT 2026.1 patch 21)
+Scope TDC Controls  v1.6.5 (UBOAT 2026.1 patch 21)
 ===================================================
 
 SH3-style TDC readouts and controls in the periscope and UZO views.
@@ -274,6 +274,8 @@ game's raise/lower control and these buttons; the keys still raise and lower
 the periscope.
 
 Version history
+  1.6.5 Fix: torpedo run timers stayed on screen after loading another save
+       game; they are now cleared when a game loads or you leave it.
   1.6.4 Fix: a pop-up could stay stuck to the mouse cursor (e.g. the title's
        "Scope TDC Controls v1.6.3 by CrzyDmnd" on entering the UZO or
        observation periscope) until the overlay was hidden and shown again.

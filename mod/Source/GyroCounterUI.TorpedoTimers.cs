@@ -35,7 +35,7 @@ namespace ScopeTdcControls
             float seconds;
             if (!LaunchTime(tube, torpedo, out seconds)) seconds = impactSeconds;
             if (!(seconds >= 1f)) return;    // no time to count down
-            TorpedoTimerHud.Ensure().Add(Mathf.Min(seconds, ImpactTimeMax), torpedo);
+            TorpedoTimerHud.Ensure().Add(Mathf.Min(seconds, ImpactTimeMax), torpedo, tube);
         }
 
         static bool LaunchTime(TorpedoLauncher tube, Torpedo torpedo, out float seconds)
@@ -102,6 +102,8 @@ namespace ScopeTdcControls
                 public CanvasGroup Group;
                 public Image Plate;
                 public Torpedo Torpedo;       // the running torpedo (null if it couldn't be found)
+                public TorpedoLauncher Tube;  // the tube it left: gone once another game is loaded
+                public bool HadTube;
                 public string Type = "";      // its type (G7e T3 FAT...), for the hover popup
                 public bool Chased;
                 public TextMeshProUGUI Time;
@@ -169,10 +171,12 @@ namespace ScopeTdcControls
                 try { if (font != null) fontMaterial = PlainMaterial(font, panelFont); } catch { fontMaterial = null; }
             }
 
-            public void Add(float seconds, Torpedo torpedo)
+            public void Add(float seconds, Torpedo torpedo, TorpedoLauncher tube)
             {
                 var r = new Row();
                 r.Torpedo = torpedo;
+                r.Tube = tube;
+                r.HadTube = tube != null;
                 try { if (torpedo != null && torpedo) r.Type = TorpedoTypeName(torpedo.gameObject.name); } catch { }
                 r.Rect = NewRect("Torpedo", stack);
                 r.Group = r.Rect.gameObject.AddComponent<CanvasGroup>();
@@ -210,6 +214,17 @@ namespace ScopeTdcControls
                 if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " torpedo timer: " + seconds.ToString("0", CultureInfo.InvariantCulture) + " s");
             }
 
+            /// <summary>Every timer gone (another game loaded, or leaving the game).</summary>
+            void ClearAll()
+            {
+                if (rows.Count == 0) return;
+                HideTip();
+                foreach (var r in rows) if (r.Rect != null) Destroy(r.Rect.gameObject);
+                rows.Clear();
+                Layout();
+                if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " torpedo timers cleared (game loaded or left)");
+            }
+
             void Layout()
             {
                 float w = 0f, y = 0f;
@@ -224,7 +239,12 @@ namespace ScopeTdcControls
 
             void Update()
             {
-                bool hidden = quitting || GameLoading() || GameMenuOpen() || !GyroConfig.Enabled || !GyroConfig.TorpedoTimers
+                // another save loading, or back to the main menu: these torpedoes belong to the old game
+                bool loading = GameLoading();
+                if (quitting || loading) ClearAll();
+                for (int i = rows.Count - 1; i >= 0; i--)
+                    if (rows[i].HadTube && rows[i].Tube == null) { ClearAll(); break; } // its boat is gone: a load
+                bool hidden = quitting || loading || GameMenuOpen() || !GyroConfig.Enabled || !GyroConfig.TorpedoTimers
                               || (GyroConfig.HideWithGameUI && GameUiHidden() && !TorpedoChaseCam.Active); // kept while chasing, to double-click back
                 bool removed = false;
                 for (int i = rows.Count - 1; i >= 0; i--)
