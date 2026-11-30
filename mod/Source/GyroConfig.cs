@@ -36,8 +36,8 @@ namespace ScopeTdcControls
         public static bool LeftRight = false;        // Format=360 | LR
         public static bool ShowTenths = false;
         public static float RollSpeed = 90f;         // deg/sec, 0 = instant
-        public static float ImpactTimeWeight = -0.3f; // the time-to-impact digits' stroke weight: -1 (thin) .. 1 (bold), 0 = as the font is
-        public static string ImpactTimeFont = "ROBOTO-BLACK"; // the time-to-impact drums' font (part of a loaded game font's name; empty = the panel font)
+        public static float ImpactTimeWeight = -0.3f; // the time-to-impact and counter digits' stroke weight: -1 (thin) .. 1 (bold), 0 = as the font is
+        public static string ImpactTimeFont = "ROBOTO-BLACK"; // the time-to-impact and counter drums' font (part of a loaded game font's name; empty = the panel font)
         public static bool ShowSyncLamp = true;
         public static bool ShowReceiverAngle = true;
         public static bool ActiveReceiverOnly = true;
@@ -66,6 +66,7 @@ namespace ScopeTdcControls
         public static bool ShowSpread = false;            // salvo spread window (target length + spread angle) when not shown automatically
         public static bool AutoSpread = true;             // show the spread window only while Einzelschuß is on a spread position
         public static bool ShowAngularSpeed = false;      // own angular speed knob in its own window beside the TDC dials
+        public static float PanelTransparency = 0f;       // percent: how see-through the off-white windows' backgrounds are (0..95)
         public static bool TintPanels = true;             // the off-white windows take on the boat's interior light colour
         public static bool KeepScopeBearing = true;       // a target change or a ship click away from the scope doesn't turn the scope
         public static float SpreadScale = 1f;
@@ -84,6 +85,13 @@ namespace ScopeTdcControls
         public static float TubesOffsetX = 0f, TubesOffsetY = 0f;
         public static bool ShowTrueBearing = true;        // TRUE bearing counter (the scope's compass bearing), above the TDC counter
         public static float TrueOffsetX = 0f, TrueOffsetY = 0f; // from its place above the TDC counter
+        public static bool TrueSimple = false;            // the TRUE counter as digits alone (no TRUE label, no degree sign)
+        public static bool TrueAlways = false;            // the TRUE counter stays up while this mod's other windows are hidden
+        public static bool TrueLocked = false;            // the TRUE counter can't be dragged
+        public static bool GyrosLocked = false;           // the gyro angle counters can't be dragged
+        public static bool TrueAnchored = false;          // the TRUE counter keeps its offset from the TDC counter and moves with it
+        public static float TruePosX = float.NaN, TruePosY = float.NaN;         // TRUE counter's bottom centre, 0..1 of the screen (NaN: not placed yet)
+        public static float TrueBinoPosX = float.NaN, TrueBinoPosY = float.NaN; // the same on the binoculars
         public static bool TrueBearingOnBinoculars = false; // the TRUE bearing counter also on the bridge binoculars (where the rest is hidden)
         public static float TrueBinoOffsetX = 0f, TrueBinoOffsetY = 0f; // binoculars: from the gyro angle counter's place
         public static bool ShowGyroSet = false;           // bow torpedo room gyro setting panel
@@ -189,10 +197,10 @@ Format=360
 ShowTenths=false
 # Drum follow speed in degrees per second (0 = instant)
 RollSpeed=90
-# Font of the time-to-impact drums: part of the name of one of the game's fonts
+# Font of the time-to-impact drums and the gyro angle / true bearing counters: part of the name of one of the game's fonts
 # (ROBOTO-BLACK, berylium bd, berylium rg, FrankRuhlLibre-Bold, Vollkorn-Regular, LiberationSans; empty = the panel font)
 ImpactTimeFont=ROBOTO-BLACK
-# Stroke weight of the time-to-impact digits: 0 = as the font is, up to 1 bolder, down to -1 thinner (default -0.3, a little lighter than the font)
+# Stroke weight of those digits: 0 = as the font is, up to 1 bolder, down to -1 thinner (default -0.3, a little lighter than the font)
 ImpactTimeWeight=-0.3
 # Lamp next to the counter: green = tube gyros set, red = synchronizing, dark = receiver off
 ShowSyncLamp=true
@@ -266,6 +274,8 @@ AutoSpread=true
 ShowAngularSpeed=false
 # true = the off-white windows take on the colour of the boat's interior lights (red / blue)
 TintPanels=true
+# How see-through the off-white windows' backgrounds are, percent (0 = as painted .. 95); set with the PANEL slider
+PanelTransparency=0
 # true = a periscope keeps the direction you left it in when its target changes, and clicking
 #        a ship or contact away from the scope doesn't snap it round (at the scope it still does)
 KeepScopeBearing=true
@@ -302,6 +312,24 @@ TrueOffsetX=0
 TrueOffsetY=0
 # true = the TRUE bearing counter also shows on the bridge binoculars (every other window is hidden there)
 TrueBearingOnBinoculars=false
+# true = the TRUE counter shows the digits alone (no TRUE label, no degree sign); right-click it to switch
+TrueSimple=false
+# true = the TRUE counter stays up while this mod's other windows are hidden; right-click it to switch
+TrueAlways=false
+# true = the TRUE counter can't be dragged; right-click it to switch
+TrueLocked=false
+# true = the gyro angle counters (TDC, parallax, bow / stern) can't be dragged; right-click one to switch
+GyrosLocked=false
+# true = the TRUE counter moves with the TDC gyro angle counter (keeps TrueOffsetX/Y from it);
+# false = its own spot (TruePosX/Y). Right-click it to switch
+TrueAnchored=false
+# Where the TRUE counter sits (its bottom centre, 0..1 of the screen width / height from the
+# bottom left). Set automatically: first just above the TDC gyro angle counter, then kept there
+# (moving the gyro counters doesn't move it); saved again when dragged. Empty = place it again.
+TruePosX=
+TruePosY=
+TrueBinoPosX=
+TrueBinoPosY=
 TrueBinoOffsetX=0
 TrueBinoOffsetY=0
 # ---- Bow torpedo room gyro setting panel (gyro / spread flags, hand wheel, switches, fast sync lever) ----
@@ -526,7 +554,7 @@ DebugLog=false
 
         /// <summary>Writes key=value back into the file, replacing an existing line or appending.</summary>
         static readonly System.Text.RegularExpressions.Regex PositionKey = new System.Text.RegularExpressions.Regex(
-            @"^(\w*Offset[XY]|\w*Free[XY]|(Torpedo|Tubes|GyroSet|SternSet|Bearing|Controls|Dials|Switches|Lever|Directions|Timers|TapeAnchor)[XY]|\w*Anchored|LeverBesideSwitches)$");
+            @"^(\w*Offset[XY]|\w*Free[XY]|(Torpedo|Tubes|GyroSet|SternSet|Bearing|Controls|Dials|Switches|Lever|Directions|Timers|TapeAnchor|TruePos|TrueBinoPos)[XY]|\w*Anchored|LeverBesideSwitches)$");
 
         /// <summary>
         /// Every window's position back to the defaults of a new install: the drag offsets, the
@@ -626,6 +654,7 @@ DebugLog=false
                 case "autospread": AutoSpread = Bool(v, AutoSpread); break;
                 case "showangularspeed": ShowAngularSpeed = Bool(v, ShowAngularSpeed); break;
                 case "tintpanels": TintPanels = Bool(v, TintPanels); break;
+                case "paneltransparency": PanelTransparency = Mathf.Clamp(Num(v, PanelTransparency), 0f, 95f); break;
                 case "keepscopebearing": KeepScopeBearing = Bool(v, KeepScopeBearing); break;
                 case "spreadscale": SpreadScale = Mathf.Clamp(Num(v, SpreadScale), WindowScaleMin, WindowScaleMax); break;
                 case "spreadoffsetx": SpreadOffsetX = Num(v, SpreadOffsetX); break;
@@ -653,6 +682,15 @@ DebugLog=false
                 case "trueoffsetx": TrueOffsetX = Num(v, TrueOffsetX); break;
                 case "trueoffsety": TrueOffsetY = Num(v, TrueOffsetY); break;
                 case "truebearingonbinoculars": TrueBearingOnBinoculars = Bool(v, TrueBearingOnBinoculars); break;
+                case "truesimple": TrueSimple = Bool(v, TrueSimple); break;
+                case "truealways": TrueAlways = Bool(v, TrueAlways); break;
+                case "truelocked": TrueLocked = Bool(v, TrueLocked); break;
+                case "gyroslocked": GyrosLocked = Bool(v, GyrosLocked); break;
+                case "trueanchored": TrueAnchored = Bool(v, TrueAnchored); break;
+                case "trueposx": TruePosX = v.Length == 0 ? float.NaN : Num(v, float.NaN); break;
+                case "trueposy": TruePosY = v.Length == 0 ? float.NaN : Num(v, float.NaN); break;
+                case "truebinoposx": TrueBinoPosX = v.Length == 0 ? float.NaN : Num(v, float.NaN); break;
+                case "truebinoposy": TrueBinoPosY = v.Length == 0 ? float.NaN : Num(v, float.NaN); break;
                 case "truebinooffsetx": TrueBinoOffsetX = Num(v, TrueBinoOffsetX); break;
                 case "truebinooffsety": TrueBinoOffsetY = Num(v, TrueBinoOffsetY); break;
                 case "showgyroset": ShowGyroSet = Bool(v, ShowGyroSet); break;

@@ -128,6 +128,7 @@ namespace ScopeTdcControls
                 if (g == null || !g.enabled) continue;
                 if (settingsPanel != null && g.transform.IsChildOf(settingsPanel)) continue;
                 if (tipPanel != null && g.transform.IsChildOf(tipPanel)) continue;
+                if (g.GetComponentInParent<HoverPopIcon>() != null) continue; // dial buttons that pop up on hover
                 var rt = g.rectTransform;
                 if (rt.rect.width <= 0f || rt.rect.height <= 0f) continue;
                 Rect gr;

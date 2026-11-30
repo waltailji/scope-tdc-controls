@@ -1,4 +1,4 @@
-Scope TDC Controls  v1.6.6 (UBOAT 2026.1 patch 21)
+Scope TDC Controls  v1.6.7 (UBOAT 2026.1 patch 21)
 ===================================================
 
 SH3-style TDC readouts and controls in the periscope and UZO views.
@@ -93,7 +93,8 @@ Time to impact (LAUFZEIT): three drums at the bottom of the TDC dials window,
   mod's speed per torpedo when present). With no tube selected the drums keep
   the last time (000 until one has been worked out). Settings file:
   ImpactTimeFont (one of the game's fonts, default ROBOTO-BLACK) and
-  ImpactTimeWeight (-1 thinner .. 1 bolder, default -0.3).
+  ImpactTimeWeight (-1 thinner .. 1 bolder, default -0.3); the gyro angle
+  and true bearing counters' drums use the same font and weight.
 
 Salvo spread (Fächer): a window just right of the TDC dials, stacked:
   Target length  STREUBREITE, 100-200 m, like the TDC's dial: the numbers are
@@ -201,6 +202,13 @@ Torpedo tubes (Rohranzeige): a compact window, by default above the bottom
   (Drain above the door on a fired tube still flooded), Maintain torpedo,
   Escalate maintenance;
   select a tube with a left click, or on the firing selector.
+  All tubes: right-click the tube window outside the tubes for the ALL TUBES
+  menu, or the FORE / AFT label for ALL FORE TUBES / ALL AFT TUBES: Flood
+  all, Open all, Close all, Drain all. Each is done to every tube of the
+  group that can do it right now (Flood: loaded and not flooded; Open: a
+  flooded tube's shut door; Close: an open door; Drain: flooded with its
+  door shut, fired tubes included), with how many in brackets; only the
+  ones that apply to at least one tube are offered.
   Maintain torpedo: orders the game's torpedo maintenance (its "warm up the
   torpedo" crew order), which a free torpedoman then carries out; a
   maintained torpedo is less likely to be a dud for a while. Offered when
@@ -301,6 +309,35 @@ game's raise/lower control and these buttons; the keys still raise and lower
 the periscope.
 
 Version history
+  1.6.7 New look for the control panel, settings and digital counters, as on
+       the Ships in Sight! panel: dark, see-through, rounded corners (smaller
+       on the counters), grey buttons that turn gold when on. Tooltips, the
+       tube menu and the dial buttons match. The dial windows keep their
+       painted-box look.
+       Gyro angle and true bearing counters: Roboto Black digits at the time
+       to impact counter's weight.
+       Target bearing and parallax mode: segmented selectors with a sliding
+       thumb.
+       WINDOWS is now PANEL, with a transparency slider (0-95 %) for the
+       white background of the dial windows.
+       Settings panel opens beside the control panel: to its left in the
+       right half of the screen, to its right in the left half.
+       Dial buttons by the TDC and bow / stern counters: show when hovering
+       their row or the button's place, stay while over the row, the gap or
+       the button.
+       True Bearing on Periscope mod: its counter is hidden while this mod's
+       windows are shown (this mod's TRUE counter takes its place).
+       Tube window: right-click outside the tubes for ALL TUBES (or a FORE /
+       AFT label for that row's tubes): Flood all, Open all, Close all,
+       Drain all, done to every tube that can.
+       Fix: the overlay showed over the game's Save and Load screens.
+       TRUE counter: right-click for Simple (digits only, no TRUE label or
+       degree sign), Show always (stays up while the rest of the mod's
+       windows are hidden), Lock position (both off by default), and
+       Position top / Position bottom (top of the screen / above the toolbar),
+       Anchor to gyros (off by default: the TRUE counter now has a spot of
+       its own and no longer moves with the gyro counters).
+       Gyro angle counters: right-click for Lock position.
   1.6.6 Tube indicator: "Maintain torpedo" in a tube's right-click menu orders
        the game's torpedo maintenance (warm-up) for a free torpedoman;
        "Escalate maintenance" wakes a capable sleeping crewman to do it now.
@@ -593,6 +630,36 @@ Counters
   the other counters are hidden. The controls keep working. (Not shown when
   "TDC operator required" is off.)
 
+  Dial buttons: hover a counter row, or the spot on its left where its dial
+  button goes, and the button pops up there (it stays while the mouse is over
+  the row, the gap or the button):
+  the TDC row's opens or closes the target bearing window, the bow / stern
+  rows' open or close that end's gyro setting panel.
+
+  TRUE counter menu (right-click it), check boxes for the settings:
+    Simple         the digits alone, without the TRUE label or degree sign
+    Show always    stays up while the rest of this mod's windows are hidden
+                   (sidebar button or hotkey; off by default). The game's
+                   menus and hidden UI still hide it.
+    Lock position  dragging doesn't move it (off by default)
+    Anchor to gyros  moves with the TDC gyro angle counter, keeping its
+                   distance from it (off by default: it has a spot of its
+                   own, and moving the gyro counters leaves it where it is)
+    Position top   near the top of the screen (a small margin below the
+                   edge), centred on the bearing tape
+    Position bottom  centred above the periscope's toolbar at the bottom,
+                   a counter's height clear of it
+  It starts just above the TDC counter; once that counter has found its
+  place, the TRUE counter's spot is saved and kept (TruePosX/Y; on the
+  binoculars TrueBinoPosX/Y). Switching Anchor to gyros keeps it where it is.
+
+  Gyro angle counters menu (right-click the TDC, parallax or bow / stern
+  row): Lock position - dragging doesn't move them (off by default).
+
+  True Bearing on Periscope mod: while this mod's windows are shown, its
+  TRUE counter takes the place of that mod's, which is hidden; with this
+  mod's windows hidden (sidebar button or hotkey), that mod's shows again.
+
 Lamps on the counters
   TDC row (blue)   lit while the TDC is NOT following the bearing, dark while
                    following; click it to switch follow-up (Folgen / Nicht folgen)
@@ -604,13 +671,20 @@ Lamps on the counters
 Control panel and windows
 -------------------------
 The control panel (titled "Scope TDC Controls"; hover the title for the
-version and author) holds the target bearing and parallax mode buttons, the
-WINDOWS check boxes and the settings drop-down (which opens above any of
-the mod's windows). Bearing source and gyro receiver are
-worked in their own windows:
+version and author) holds the target bearing and parallax mode selectors,
+the PANEL section (window check boxes and the transparency slider) and the
+settings panel, which opens beside the control panel: to its left when the
+control panel is in the right half of the screen, to its right in the left
+half. The control panel, the settings panel and the digital counters share
+the look of the Ships in Sight! mod's panel (dark, see-through, rounded
+corners); the dial windows keep the look of the boat's painted boxes.
+Bearing source and gyro receiver are worked in their own windows:
+PANEL - transparency (TAFEL: Transparenz)
+  How see-through the white background of the dial windows is, 0 % (solid)
+  to 95 %, in 5 % steps. Scales, pointers and lettering stay solid.
 Target bearing - on the panel (Zielpeilung: Folgen / Nicht folgen)
-  Whether the TDC follows this scope's or the UZO's bearing: two buttons side
-  by side, with a blue lamp in the header that is
+  Whether the TDC follows this scope's or the UZO's bearing: a two-way
+  selector, with a blue lamp in the header that is
   lit while NOT following and dark while following. The buttons use
   the game's own follow-up handler. Normally the game turns follow-up back
   on every frame while a target is locked. With this mod, "Not following"
@@ -667,7 +741,7 @@ Gyro angle receiver - Schußrichtung, in the same window
 Parallax mode (Parallaxenmodus: Vorn / Achtern)
   Direction of the TDC's parallax correction: forward for the bow tubes,
   backward for the stern tubes. While "Auto set parallax mode" is on, the
-  buttons only show the direction, which is set by the first rule that
+  selector (dimmed) only shows the direction, which is set by the first rule that
   applies:
     1. checked bow tube(s)      -> forward
        checked stern tube(s)    -> backward

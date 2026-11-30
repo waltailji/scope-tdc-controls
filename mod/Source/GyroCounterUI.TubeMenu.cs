@@ -25,6 +25,10 @@ namespace ScopeTdcControls
     ///        sleeper the game would let do it gets the order directly, as when you order a
     ///        selected crewman, and wakes to do it;
     ///  - Ctrl+click a tube: Launch straight away.
+    ///  - right-click the tube window outside the tubes: "All tubes" (on the FORE / AFT label:
+    ///    "All fore tubes" / "All aft tubes"): Flood all, Open all, Close all, Drain all, each done
+    ///    to every tube of the group that can do it right now (with how many in brackets); only the
+    ///    ones that apply to at least one tube are offered.
     /// The lever (TorpedoLauncherLaunchLever.Launch) fires that tube on its tube group's set gyro
     /// angle, with the torpedo depth and speed set, exactly as when the lever is pulled in the
     /// torpedo room; it doesn't go through the bridge firing circuit. Same checks as the game's
@@ -36,17 +40,22 @@ namespace ScopeTdcControls
 
         RectTransform tubeMenu, tubeMenuBlocker;
         TubeDot tubeMenuDot;
+        int tubeMenuGroup = -1;      // -1: one tube's menu; else the group menu: GroupAll, GroupFore, GroupAft
+        bool trueMenu;               // the TRUE counter's menu (the same pop-up)
+        bool gyroMenu;               // the gyro angle counters' menu
+        MenuItem menuGyroLock;
+        MenuItem menuTrueSimple, menuTrueAlways, menuTrueLock, menuTrueAnchor, menuTrueTop, menuTrueBottom;
+        const int GroupAll = 0, GroupFore = 1, GroupAft = 2;
+        MenuItem menuFloodAll, menuOpenAll, menuCloseAll, menuDrainAll;
         TextMeshProUGUI tubeMenuTitle, tubeMenuNone;
         MenuItem menuFlood, menuDoor, menuLaunch, menuMaintain, menuEscalate;
         readonly List<MenuItem> menuItems = new List<MenuItem>();
 
         // the menu's own colours: slate blue, the launch button red
         const float MenuBtnH = 22f, MenuBtnGap = 4f, MenuPad = 6f, MenuTitleH = 18f;
-        static readonly Color MenuBack = new Color(0.10f, 0.12f, 0.15f, 0.96f);
-        static readonly Color MenuEdge = new Color(0.36f, 0.44f, 0.52f, 1f);
-        static readonly Color MenuTitleInk = new Color(0.72f, 0.82f, 0.92f, 1f);
-        static readonly Color MenuBtnIdle = new Color(0.20f, 0.26f, 0.33f, 1f);
-        static readonly Color MenuBtnHover = new Color(0.28f, 0.40f, 0.53f, 1f);
+        static readonly Color MenuTitleInk = new Color(0.86f, 0.74f, 0.48f, 1f);  // the menu's gold
+        static readonly Color MenuBtnIdle = new Color(0.22f, 0.24f, 0.26f, 1f);   // the menu's buttons
+        static readonly Color MenuBtnHover = new Color(0.30f, 0.32f, 0.35f, 1f);
         static readonly Color MenuFireIdle = new Color(0.46f, 0.15f, 0.13f, 1f);
         static readonly Color MenuFireHover = new Color(0.64f, 0.20f, 0.17f, 1f);
         readonly Dictionary<ExtendedTorpedoLauncher, TorpedoLauncherLaunchLever> tubeLevers = new Dictionary<ExtendedTorpedoLauncher, TorpedoLauncherLaunchLever>();
@@ -59,6 +68,9 @@ namespace ScopeTdcControls
             public bool Hover;
             public bool Enabled;        // shown (only what can be done right now is offered)
             public bool Fire;           // the launch button: red
+            public bool On;             // a setting switched on: its check box filled
+            public bool Check;          // a setting: check box and name, not a button
+            public Image Mark;          // its check box's gold square
         }
 
         // ------------------------------------------------------------------ actions
@@ -374,10 +386,186 @@ namespace ScopeTdcControls
 
         void OpenTubeMenu(TubeDot dot, Vector2 screenPos)
         {
+            var font = MenuShell();
+            tubeMenuDot = dot;
+
+            // top to bottom: Launch, outer door, Flood / Drain (so Open door sits above Drain, and
+            // Launch above Shut door; each shows only when it can be used). Selecting a tube is a
+            // left click on it, or the firing selector.
+            menuLaunch = MenuButton(font, () => LaunchTube(dot), () => Strings.TipMenuLaunch);
+            menuLaunch.Fire = true;
+            if (TubeDoors.Enabled)
+                menuDoor = MenuButton(font, () => ToggleDoor(dot), () => DoorOpening(dot.Launcher) ? Strings.TipMenuDoorClose : Strings.TipMenuDoorOpen);
+            menuFlood = MenuButton(font, () => { if (CanFlood(dot.Launcher)) ToggleTubeFlood(dot); }, () => WillDrain(dot.Launcher) ? Strings.TipMenuDrain : Strings.TipMenuFlood);
+            menuMaintain = MenuButton(font, () => OrderMaintenance(dot.Launcher), () => Strings.TipMenuMaintain);
+            menuEscalate = MenuButton(font, () => EscalateMaintenance(dot.Launcher), () =>
+            {
+                var s = MaintenanceSleeper(dot.Launcher);
+                return Strings.TipMenuEscalate(s != null ? s.Name : null, SilentRunning());
+            });
+            PlaceMenu(screenPos);
+        }
+
+        /// <summary>The menu for a group of tubes (all, fore or aft): the same actions on every tube that can take them.</summary>
+        void OpenGroupMenu(int group, Vector2 screenPos)
+        {
+            if (tubeDots.Count == 0) return;
+            var font = MenuShell();
+            tubeMenuGroup = group;
+            menuFloodAll = MenuButton(font, () => ForGroup(t => CanFlood(t.Launcher) && !WillDrain(t.Launcher), ToggleTubeFlood), () => Strings.TipMenuFloodAll);
+            if (TubeDoors.Enabled)
+            {
+                menuOpenAll = MenuButton(font, () => DoorsForGroup(true), () => Strings.TipMenuOpenAll);
+                menuCloseAll = MenuButton(font, () => DoorsForGroup(false), () => Strings.TipMenuCloseAll);
+            }
+            menuDrainAll = MenuButton(font, () => ForGroup(t => CanFlood(t.Launcher) && WillDrain(t.Launcher), ToggleTubeFlood), () => Strings.TipMenuDrainAll);
+            PlaceMenu(screenPos);
+        }
+
+        /// <summary>The TRUE counter's menu: Simple and Show always, each lit gold while on.</summary>
+        void OpenTrueMenu(Vector2 screenPos)
+        {
+            var font = MenuShell();
+            trueMenu = true;
+            tubeMenu.localScale = Vector3.one * GyroConfig.Scale;
+            menuTrueSimple = MenuButton(font, () =>
+            {
+                GyroConfig.TrueSimple = !GyroConfig.TrueSimple;
+                GyroConfig.Save("TrueSimple", GyroConfig.TrueSimple);
+                RebuildTrueBearing();
+            }, () => Strings.TipMenuTrueSimple);
+            menuTrueAlways = MenuButton(font, () =>
+            {
+                GyroConfig.TrueAlways = !GyroConfig.TrueAlways;
+                GyroConfig.Save("TrueAlways", GyroConfig.TrueAlways);
+            }, () => Strings.TipMenuTrueAlways);
+            menuTrueLock = MenuButton(font, () =>
+            {
+                GyroConfig.TrueLocked = !GyroConfig.TrueLocked;
+                GyroConfig.Save("TrueLocked", GyroConfig.TrueLocked);
+            }, () => Strings.TipMenuTrueLock);
+            menuTrueAnchor = MenuButton(font, ToggleTrueAnchored, () => Strings.TipMenuTrueAnchor);
+            menuTrueSimple.Check = menuTrueAlways.Check = menuTrueLock.Check = menuTrueAnchor.Check = true;
+            foreach (var item in new[] { menuTrueSimple, menuTrueAlways, menuTrueLock, menuTrueAnchor }) MakeCheckItem(item);
+            menuTrueTop = MenuButton(font, () => PlaceTrue(true), () => Strings.TipMenuTrueTop);
+            menuTrueBottom = MenuButton(font, () => PlaceTrue(false), () => Strings.TipMenuTrueBottom);
+            PlaceMenu(screenPos);
+        }
+
+        /// <summary>A menu item as a setting: the settings panel's check box on the left (a gold square while on), its name beside it.</summary>
+        void MakeCheckItem(MenuItem item)
+        {
+            var box = NewRect("Box", item.Rect);
+            box.anchorMin = box.anchorMax = new Vector2(0f, 0.5f);
+            box.pivot = new Vector2(0f, 0.5f);
+            box.sizeDelta = new Vector2(13f, 13f);   // as MakeCheck: 13 px box, 7 px gold square
+            box.anchoredPosition = new Vector2(5f, 0f);
+            var bi = box.gameObject.AddComponent<Image>();
+            bi.color = ModernInset;
+            Round(bi, CheckCornerRadius);
+            bi.raycastTarget = false;
+            var mark = NewRect("Fill", box);
+            mark.anchorMin = mark.anchorMax = mark.pivot = new Vector2(0.5f, 0.5f);
+            mark.sizeDelta = new Vector2(7f, 7f);
+            item.Mark = mark.gameObject.AddComponent<Image>();
+            item.Mark.color = ModernAccent;
+            Round(item.Mark, 2f);
+            item.Mark.raycastTarget = false;
+            item.Label.alignment = TextAlignmentOptions.Left;
+            item.Label.fontStyle = FontStyles.Normal;
+            item.Label.rectTransform.offsetMin = new Vector2(24f, 0f);
+        }
+
+        void RefreshTrueMenu()
+        {
+            tubeMenuTitle.text = Strings.MenuTrueTitle;
+            menuTrueSimple.On = GyroConfig.TrueSimple;
+            menuTrueAlways.On = GyroConfig.TrueAlways;
+            menuTrueLock.On = GyroConfig.TrueLocked;
+            menuTrueAnchor.On = GyroConfig.TrueAnchored;
+            PaintMenuItem(menuTrueSimple, Strings.MenuTrueSimple, true);
+            PaintMenuItem(menuTrueAlways, Strings.MenuTrueAlways, true);
+            PaintMenuItem(menuTrueLock, Strings.MenuTrueLock, true);
+            PaintMenuItem(menuTrueAnchor, Strings.MenuTrueAnchor, true);
+            PaintMenuItem(menuTrueTop, Strings.MenuTrueTop, true);
+            PaintMenuItem(menuTrueBottom, Strings.MenuTrueBottom, true);
+            StackMenu(menuItems);
+        }
+
+        /// <summary>The gyro angle counters' menu: Lock position only.</summary>
+        void OpenGyroMenu(Vector2 screenPos)
+        {
+            var font = MenuShell();
+            gyroMenu = true;
+            tubeMenu.localScale = Vector3.one * GyroConfig.Scale;
+            menuGyroLock = MenuButton(font, () =>
+            {
+                GyroConfig.GyrosLocked = !GyroConfig.GyrosLocked;
+                GyroConfig.Save("GyrosLocked", GyroConfig.GyrosLocked);
+            }, () => Strings.TipMenuGyroLock);
+            menuGyroLock.Check = true;
+            MakeCheckItem(menuGyroLock);
+            PlaceMenu(screenPos);
+        }
+
+        void RefreshGyroMenu()
+        {
+            tubeMenuTitle.text = Strings.MenuGyroTitle;
+            menuGyroLock.On = GyroConfig.GyrosLocked;
+            PaintMenuItem(menuGyroLock, Strings.MenuTrueLock, true);
+            StackMenu(menuItems);
+        }
+
+        /// <summary>Right-click on a gyro angle counter row: its menu.</summary>
+        sealed class GyroMenuRelay : MonoBehaviour, IPointerClickHandler
+        {
+            public GyroCounterUI Owner;
+            public void OnPointerClick(PointerEventData e)
+            {
+                if (e.button == PointerEventData.InputButton.Right && Owner != null) Owner.OpenGyroMenu(e.position);
+            }
+        }
+
+        bool InGroup(TubeDot t)
+        {
+            return t != null && t.Launcher != null
+                && (tubeMenuGroup == GroupAll || (tubeMenuGroup == GroupAft) == t.Stern);
+        }
+
+        /// <summary>How many of the group's tubes pass the test.</summary>
+        int CountGroup(Func<TubeDot, bool> test)
+        {
+            int n = 0;
+            foreach (var t in tubeDots) if (InGroup(t) && test(t)) n++;
+            return n;
+        }
+
+        /// <summary>Does it to every tube of the group that passes the test (tested first, then done).</summary>
+        void ForGroup(Func<TubeDot, bool> test, Action<TubeDot> act)
+        {
+            var todo = new List<TubeDot>();
+            foreach (var t in tubeDots) if (InGroup(t) && test(t)) todo.Add(t);
+            foreach (var t in todo)
+            {
+                try { act(t); }
+                catch (Exception e) { Debug.LogException(e); }
+            }
+        }
+
+        void DoorsForGroup(bool open)
+        {
+            int n = 0;
+            ForGroup(t => open ? TubeDoors.CanOpen(t.Launcher) : TubeDoors.CanClose(t.Launcher),
+                     t => { if (open) TubeDoors.Open(t.Launcher); else TubeDoors.Close(t.Launcher); n++; });
+            if (n > 0) PlayGameSound(AnyBoxKnobSound()); // once, not once per tube
+        }
+
+        /// <summary>The blocker behind, the menu's back, title and "nothing to do" line: empty of buttons.</summary>
+        TMP_FontAsset MenuShell()
+        {
             CloseTubeMenu();
             HideTip();
             pendingTubeClick = null;
-            tubeMenuDot = dot;
             var font = ResolveFont();
 
             // full-screen catcher behind the menu: any click outside closes it
@@ -393,12 +581,9 @@ namespace ScopeTdcControls
             tubeMenu.anchorMin = tubeMenu.anchorMax = new Vector2(0.5f, 0.5f);
             tubeMenu.pivot = new Vector2(0f, 1f);
             var back = tubeMenu.gameObject.AddComponent<Image>();
-            back.color = MenuBack;
-            RoundValueBox(back);
+            back.color = ModernPopup;
+            Round(back, PopupCornerRadius);
             back.raycastTarget = true;
-            var edge = tubeMenu.gameObject.AddComponent<Outline>();
-            edge.effectColor = MenuEdge;
-            edge.effectDistance = new Vector2(1f, -1f);
             tubeMenu.localScale = Vector3.one * EffectiveScale(ResizableWindow.Tubes);
             tubeMenu.gameObject.AddComponent<MenuWatch>().Owner = this;
 
@@ -412,24 +597,13 @@ namespace ScopeTdcControls
             tubeMenuNone.fontStyle = FontStyles.Italic;
             tubeMenuNone.alignment = TextAlignmentOptions.Center;
             PlaceV(tubeMenuNone.rectTransform, MenuPad, -MenuPad - MenuTitleH - MenuBtnGap, MenuW, MenuBtnH);
-
             menuItems.Clear();
-            // top to bottom: Launch, outer door, Flood / Drain (so Open door sits above Drain, and
-            // Launch above Shut door; each shows only when it can be used). Selecting a tube is a
-            // left click on it, or the firing selector.
-            menuLaunch = MenuButton(font, () => LaunchTube(dot), () => Strings.TipMenuLaunch);
-            menuLaunch.Fire = true;
-            if (TubeDoors.Enabled)
-                menuDoor = MenuButton(font, () => ToggleDoor(dot), () => DoorOpening(dot.Launcher) ? Strings.TipMenuDoorClose : Strings.TipMenuDoorOpen);
-            menuFlood = MenuButton(font, () => { if (CanFlood(dot.Launcher)) ToggleTubeFlood(dot); }, () => WillDrain(dot.Launcher) ? Strings.TipMenuDrain : Strings.TipMenuFlood);
-            menuMaintain = MenuButton(font, () => OrderMaintenance(dot.Launcher), () => Strings.TipMenuMaintain);
-            menuEscalate = MenuButton(font, () => EscalateMaintenance(dot.Launcher), () =>
-            {
-                var s = MaintenanceSleeper(dot.Launcher);
-                return Strings.TipMenuEscalate(s != null ? s.Name : null, SilentRunning());
-            });
+            return font;
+        }
 
-            // top-left corner at the pointer, kept on screen (room for every button, however many show)
+        /// <summary>Top-left corner at the pointer, kept on screen (room for every button, however many show).</summary>
+        void PlaceMenu(Vector2 screenPos)
+        {
             tubeMenu.sizeDelta = new Vector2(MenuW + MenuPad * 2f, MenuHeight(menuItems.Count));
             Vector2 local;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screenPos, null, out local))
@@ -474,7 +648,7 @@ namespace ScopeTdcControls
             item.Rect = row;
             item.Bg = row.gameObject.AddComponent<Image>();
             item.Bg.color = MenuBtnIdle;
-            RoundValueBox(item.Bg);
+            Round(item.Bg, ButtonCornerRadius);
             item.Bg.raycastTarget = true;
             menuItems.Add(item);
 
@@ -506,7 +680,11 @@ namespace ScopeTdcControls
         /// <summary>Labels and what can be done follow the tube while the menu is open.</summary>
         void RefreshTubeMenu()
         {
-            if (tubeMenu == null || tubeMenuDot == null) return;
+            if (tubeMenu == null) return;
+            if (trueMenu) { RefreshTrueMenu(); return; }
+            if (gyroMenu) { RefreshGyroMenu(); return; }
+            if (tubeMenuGroup >= 0) { RefreshGroupMenu(); return; }
+            if (tubeMenuDot == null) return;
             var l = tubeMenuDot.Launcher;
             tubeMenuTitle.text = Strings.TubeWord.ToUpperInvariant() + " " + tubeMenuDot.Number + " (" + (tubeMenuDot.Stern ? Strings.Stern : Strings.Bow).ToUpperInvariant() + ")";
             PaintMenuItem(menuFlood, WillDrain(l) ? Strings.MenuDrain : Strings.MenuFlood, CanFlood(l));
@@ -516,12 +694,32 @@ namespace ScopeTdcControls
             PaintMenuItem(menuMaintain, Strings.MenuMaintain, CanMaintain(l));
             PaintMenuItem(menuEscalate, Strings.MenuEscalate, CanEscalate(l));
 
-            // only the buttons that can be used, stacked under the title
+            // a fired tube still flooded: Drain first (getting it ready to reload), the door after
+            StackMenu(MenuOrder(TubeDoors.WetEmpty(l) && menuDoor != null));
+        }
+
+        /// <summary>The group menu's labels, with how many tubes each would act on now.</summary>
+        void RefreshGroupMenu()
+        {
+            tubeMenuTitle.text = tubeMenuGroup == GroupFore ? Strings.MenuAllFore : tubeMenuGroup == GroupAft ? Strings.MenuAllAft : Strings.MenuAllTubes;
+            GroupItem(menuFloodAll, Strings.MenuFloodAll, CountGroup(t => CanFlood(t.Launcher) && !WillDrain(t.Launcher)));
+            if (menuOpenAll != null) GroupItem(menuOpenAll, Strings.MenuOpenAll, CountGroup(t => TubeDoors.CanOpen(t.Launcher)));
+            if (menuCloseAll != null) GroupItem(menuCloseAll, Strings.MenuCloseAll, CountGroup(t => TubeDoors.CanClose(t.Launcher)));
+            GroupItem(menuDrainAll, Strings.MenuDrainAll, CountGroup(t => CanFlood(t.Launcher) && WillDrain(t.Launcher)));
+            StackMenu(menuItems);
+        }
+
+        static void GroupItem(MenuItem item, string text, int count)
+        {
+            PaintMenuItem(item, count > 0 ? text + " (" + count + ")" : text, count > 0);
+        }
+
+        /// <summary>Only the buttons that can be used, stacked under the title; the menu fits them.</summary>
+        void StackMenu(List<MenuItem> order)
+        {
             float y = -MenuPad - MenuTitleH - MenuBtnGap;
             int shown = 0;
-            // a fired tube still flooded: Drain first (getting it ready to reload), the door after
-            bool drainFirst = TubeDoors.WetEmpty(l) && menuDoor != null;
-            foreach (var item in MenuOrder(drainFirst))
+            foreach (var item in order)
             {
                 if (item.Rect.gameObject.activeSelf != item.Enabled) item.Rect.gameObject.SetActive(item.Enabled);
                 if (!item.Enabled) { item.Hover = false; continue; }
@@ -538,7 +736,13 @@ namespace ScopeTdcControls
         {
             item.Enabled = enabled;
             if (item.Label.text != text) item.Label.text = text;
-            item.Bg.color = item.Fire ? (item.Hover ? MenuFireHover : MenuFireIdle) : (item.Hover ? MenuBtnHover : MenuBtnIdle);
+            if (item.Check)
+            {
+                // a setting: no button behind it, only a light row under the mouse
+                item.Bg.color = item.Hover ? new Color(ModernHover.r, ModernHover.g, ModernHover.b, 0.6f) : Color.clear;
+                if (item.Mark != null && item.Mark.enabled != item.On) item.Mark.enabled = item.On;
+            }
+            else item.Bg.color = item.Fire ? (item.Hover ? MenuFireHover : MenuFireIdle) : (item.Hover ? MenuBtnHover : MenuBtnIdle);
             item.Label.color = DigitLight;
         }
 
@@ -548,10 +752,27 @@ namespace ScopeTdcControls
             if (tubeMenuBlocker != null) Destroy(tubeMenuBlocker.gameObject);
             tubeMenu = tubeMenuBlocker = null;
             tubeMenuDot = null;
+            tubeMenuGroup = -1;
+            trueMenu = false;
+            gyroMenu = false;
+            menuGyroLock = null;
+            menuTrueSimple = menuTrueAlways = menuTrueLock = menuTrueAnchor = menuTrueTop = menuTrueBottom = null;
             menuFlood = menuDoor = menuLaunch = menuMaintain = menuEscalate = null;
+            menuFloodAll = menuOpenAll = menuCloseAll = menuDrainAll = null;
             menuItems.Clear();
             tubeMenuNone = null;
             HideTip();
+        }
+
+        /// <summary>Right-click on the tube window outside the tubes (or on a FORE / AFT label): the group menu.</summary>
+        sealed class TubeGroupRelay : MonoBehaviour, IPointerClickHandler
+        {
+            public GyroCounterUI Owner;
+            public int Group;
+            public void OnPointerClick(PointerEventData e)
+            {
+                if (e.button == PointerEventData.InputButton.Right && Owner != null) Owner.OpenGroupMenu(Group, e.position);
+            }
         }
 
         /// <summary>A click anywhere outside the menu closes it.</summary>
@@ -568,8 +789,13 @@ namespace ScopeTdcControls
             void Update()
             {
                 if (Owner == null) return;
-                if (Input.GetKeyDown(KeyCode.Escape) || Owner.tubesPanel == null || !Owner.tubesPanel.gameObject.activeInHierarchy
-                    || Owner.tubeMenuDot == null || !Owner.tubeDots.Contains(Owner.tubeMenuDot))
+                bool gone = Owner.gyroMenu
+                    ? Owner.counterPanel == null || !Owner.counterPanel.gameObject.activeInHierarchy
+                    : Owner.trueMenu
+                    ? Owner.trueRow == null || Owner.trueRow.Panel == null || !Owner.trueRow.Panel.gameObject.activeInHierarchy
+                    : Owner.tubesPanel == null || !Owner.tubesPanel.gameObject.activeInHierarchy
+                      || (Owner.tubeMenuGroup < 0 && (Owner.tubeMenuDot == null || !Owner.tubeDots.Contains(Owner.tubeMenuDot)));
+                if (Input.GetKeyDown(KeyCode.Escape) || gone)
                 {
                     Owner.CloseTubeMenu();
                     return;

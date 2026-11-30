@@ -94,6 +94,9 @@ namespace ScopeTdcControls
             BoxFrame(tubesPanel);
             tubesPanel.gameObject.AddComponent<WheelGuard>();
             AddDrag(tubesPanel.gameObject, false).Tubes = true;
+            var all = tubesPanel.gameObject.AddComponent<TubeGroupRelay>(); // right-click outside the tubes: All tubes
+            all.Owner = this;
+            all.Group = GroupAll;
 
             tubeLabelW = Mathf.Ceil(Mathf.Max(TextWidth(font, Strings.TubesBowShort.ToUpperInvariant(), TubeFont), TextWidth(font, Strings.TubesSternShort.ToUpperInvariant(), TubeFont))) + 12f;
             int cols = Mathf.Max(bow.Count, stern.Count);
@@ -131,6 +134,11 @@ namespace ScopeTdcControls
             l.fontStyle = FontStyles.Bold;
             l.alignment = TextAlignmentOptions.Center;
             PlaceV(l.rectTransform, TubePad, top - (TubeSize - 22f) * 0.5f, tubeLabelW - 6f, 22f);
+            // right-click the label: the menu for this row's tubes only
+            l.raycastTarget = true;
+            var rowMenu = l.gameObject.AddComponent<TubeGroupRelay>();
+            rowMenu.Owner = this;
+            rowMenu.Group = row.Count > 0 && row[0].Stern ? GroupAft : GroupFore;
 
             float x = TubePad + tubeLabelW;
             foreach (var dot in row)

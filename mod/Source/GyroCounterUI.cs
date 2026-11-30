@@ -49,7 +49,6 @@ namespace ScopeTdcControls
         const float TipDelay = 0.35f;
         const float TipMaxWidth = 280f;
 
-        static readonly Color FrameColor = new Color(0.13f, 0.12f, 0.10f, 0.92f);
         static readonly Color FrameEdge = new Color(0.62f, 0.50f, 0.28f, 1f);
         static readonly Color DrumBlack = new Color(0.04f, 0.04f, 0.04f, 1f);
         static readonly Color DrumWhite = new Color(0.92f, 0.90f, 0.84f, 1f);
@@ -101,7 +100,8 @@ namespace ScopeTdcControls
         TextMeshProUGUI tipText;
         Lamp followLamp;
         Btn btnSettings;
-        Btn btnFollow, btnNoFollow, btnResetSizes, btnResetPositions;
+        Segmented segFollow;              // Follow | No follow
+        Btn btnResetSizes, btnResetPositions;
         RectTransform settingsPanel;      // drop-down under the control panel
         RectTransform settingsContent;    // its rows, scrolled inside the drop-down
         const float SetRowH = 17f, SetRowGap = 1f; // the drop-down's rows: tighter than the control panel's
@@ -123,7 +123,7 @@ namespace ScopeTdcControls
         CounterRow parRow;   // TDC parallax correction, attached below tdcRow
         CounterRow rcvRowA;  // active receiver (or Bow when all receivers are shown)
         CounterRow rcvRowB;  // Stern, only when all receivers are shown
-        Btn btnParFwd, btnParBack;
+        Segmented segParallax;            // Forward | Backward
         Image unmannedVeil;
         TextMeshProUGUI unmannedNote;
         RectTransform raiseBtn, lowerBtn;   // raise fully / lower fully, beside the stock raise/lower control
@@ -219,6 +219,7 @@ namespace ScopeTdcControls
             }
             ScopeAim.Stop();
             PeriscopeTravel.Stop();
+            SuppressStandalone(false);
         }
 
         public static void ReportCompass(RawImage img)
@@ -299,7 +300,7 @@ namespace ScopeTdcControls
             torpKnobs.Clear();
             counterPanel = controlsPanel = tipPanel = raiseBtn = lowerBtn = dialsPanel = switchesPanel = leverPanel = null;
             directionsPanel = null;
-            btnFollow = btnNoFollow = null;
+            segFollow = null;
             directionsBoxes = null;
             directionsRetryAt = 0f;
             dirKnobs.Clear();
@@ -309,7 +310,7 @@ namespace ScopeTdcControls
             dialsGroup = null;
             dials.Clear();
             tdcRow = parRow = rcvRowA = rcvRowB = null;
-            btnParFwd = btnParBack = null;
+            segParallax = null;
             followLamp = null;
             btnSettings = null;
             btnHotkey = null;
@@ -511,7 +512,8 @@ namespace ScopeTdcControls
             counterPanel.anchorMin = counterPanel.anchorMax = new Vector2(0.5f, 0.5f);
             counterPanel.localScale = Vector3.one * GyroConfig.Scale;
             AddTooltip(counterPanel.gameObject, () => Strings.TipCounter);
-            AddDrag(counterPanel.gameObject, false);
+            AddDrag(counterPanel.gameObject, false).Counter = true;
+            counterPanel.gameObject.AddComponent<GyroMenuRelay>().Owner = this; // right-click: Lock position
             BuildBearingIcon(); // the dial icon left of the counter: target bearing window
 
             // "TDC not manned": grey veil over the TDC row (only its own rect, the
@@ -541,7 +543,8 @@ namespace ScopeTdcControls
                 parRow = BuildCounterRow(counterPanel, font, "ParallaxCounter", Strings.ParallaxLabel, labelW, RowKind.Parallax);
                 HangUnder(parRow.Panel);
                 AddTooltip(parRow.Panel.gameObject, () => Strings.TipParallaxCounter);
-                AddDrag(parRow.Panel.gameObject, false);
+                AddDrag(parRow.Panel.gameObject, false).Counter = true;
+                parRow.Panel.gameObject.AddComponent<GyroMenuRelay>().Owner = this;
             }
 
             rcvRowA = BuildReceiverRow(font, "ReceiverCounterA", labelW);
@@ -555,7 +558,8 @@ namespace ScopeTdcControls
             var row = BuildCounterRow(counterPanel, font, name, Strings.Bow, labelW, RowKind.Receiver);
             HangUnder(row.Panel);
             AddTooltip(row.Panel.gameObject, () => Strings.TipReceiverCounter);
-            AddDrag(row.Panel.gameObject, false);
+            AddDrag(row.Panel.gameObject, false).Counter = true;
+            row.Panel.gameObject.AddComponent<GyroMenuRelay>().Owner = this;
             row.Panel.gameObject.AddComponent<DoubleClickRelay>().OnDoubleClick = () => OnReceiverDoubleClick(row);
             // dial icon on its left: the gyro setting panel of the end the row shows (bow or stern)
             var icon = LeftOfRowIcon(row.Panel, "GyroSetIcon");
@@ -564,6 +568,8 @@ namespace ScopeTdcControls
                 () => { if (RowIsStern(row)) ToggleSternSetWindow(); else ToggleGyroSetWindow(); },
                 () => RowIsStern(row) ? Strings.TipSternSetIcon : Strings.TipGyroSetIcon);
             row.Icon = icon.gameObject;
+            icon.gameObject.AddComponent<HoverPopIcon>();
+            icon.gameObject.SetActive(false); // pops up while the mouse is over the row (UpdateBearingIconHover)
             row.Panel.gameObject.SetActive(false);
             return row;
         }
@@ -624,24 +630,27 @@ namespace ScopeTdcControls
             r.anchoredPosition = new Vector2(0f, -RowStackGap);
         }
 
-        CounterRow BuildCounterRow(Transform parent, TMP_FontAsset font, string name, string label, float labelW, RowKind kind)
+        /// <summary>A counter row; simple: the drums alone (no label, sign slot, degree sign or lamp room).</summary>
+        CounterRow BuildCounterRow(Transform parent, TMP_FontAsset font, string name, string label, float labelW, RowKind kind, bool simple = false)
         {
             var row = new CounterRow();
             row.Panel = NewRect(name, parent);
             row.Signed = kind == RowKind.Parallax;
             row.Tenths = GyroConfig.ShowTenths;
             var p = row.Panel;
-            Frame(p, true);
+            Frame(p, true, CounterCornerRadius);
+            var drumFont = ImpactFont(font); // the time to impact's font (Roboto Black), else the panel's
 
             float x = Pad + 1f;
             row.Label = NewText("Label", p, font, label, RowLabelFont, LabelColor);
             row.Label.fontStyle = FontStyles.Bold;
             row.Label.alignment = TextAlignmentOptions.Center;
             PlaceH(row.Label.rectTransform, x, labelW, DigitH);
-            x += labelW + 2f;
+            if (simple) row.Label.gameObject.SetActive(false);
+            else x += labelW + 2f;
 
             // sign / L-R slot: reserved in every row whenever any row needs it, so the drums align
-            if (GyroConfig.LeftRight || GyroConfig.ShowParallax)
+            if (!simple && (GyroConfig.LeftRight || GyroConfig.ShowParallax))
             {
                 row.Side = NewText("Side", p, font, "", DigitH * 0.7f, LabelColor);
                 row.Side.fontStyle = FontStyles.Bold;
@@ -652,7 +661,7 @@ namespace ScopeTdcControls
 
             for (int i = 0; i < 3; i++)
             {
-                MakeDrum(row, p, font, x, false);
+                MakeDrum(row, p, drumFont, x, false);
                 x += DigitW + DigitGap;
             }
 
@@ -662,8 +671,25 @@ namespace ScopeTdcControls
                 dot.alignment = TextAlignmentOptions.Bottom;
                 PlaceH(dot.rectTransform, x - DigitGap, 5f, DigitH);
                 x += 4f;
-                MakeDrum(row, p, font, x, true);
+                MakeDrum(row, p, drumFont, x, true);
                 x += DigitW + DigitGap;
+            }
+            if (drumFont != null && drumFont != font)
+            {
+                // the time to impact's plain material, at its stroke weight (ImpactTimeWeight)
+                try
+                {
+                    var mat = PlainMaterial(drumFont, font);
+                    foreach (var drum in row.Digits)
+                        foreach (var d in drum) d.fontSharedMaterial = mat;
+                }
+                catch (Exception e) { Debug.LogWarning(ScopeTdcControlsMod.Tag + " counter font material: " + e.Message); }
+            }
+
+            if (simple)
+            {
+                p.sizeDelta = new Vector2(x - DigitGap + Pad + 1f, DigitH + Pad * 2f);
+                return row;
             }
 
             var deg = NewText("Deg", p, font, "°", DigitH * 0.6f, DigitLight);
@@ -715,10 +741,10 @@ namespace ScopeTdcControls
         {
             controlsPanel = NewRect("GyroControls", transform);
             controlsPanel.anchorMin = controlsPanel.anchorMax = new Vector2(0.5f, 0.5f);
-            Frame(controlsPanel, true);
+            Frame(controlsPanel, true, MenuCornerRadius);
 
             // width = widest label
-            string[] labels = { Strings.BearingHeader, Strings.ParallaxHeader, Strings.WindowsHeader, Strings.ResetSizes, Strings.ResetPositions, "+ " + Strings.SettingsHeader };
+            string[] labels = { Strings.BearingHeader, Strings.ParallaxHeader, Strings.PanelHeader, Strings.ResetSizes, Strings.ResetPositions, "+ " + Strings.SettingsHeader };
             string[] windowLabels = { Strings.WinTrueBearing, Strings.WinGyros, Strings.WinDials, Strings.WinBearing, Strings.WinSpread, Strings.WinTurnRate, Strings.WinSwitches, Strings.WinDirections, Strings.WinTubes, Strings.WinGyroSet, Strings.WinSternSet, Strings.WinTorpedo, Strings.WinLever };
             float inner = 80f;
             foreach (var s in labels) inner = Mathf.Max(inner, Mathf.Ceil(TextWidth(font, s, CtlFont)) + 18f);
@@ -729,8 +755,9 @@ namespace ScopeTdcControls
                                    Mathf.Max(Mathf.Ceil(TextWidth(font, Strings.FollowBtn, CtlFont)), Mathf.Ceil(TextWidth(font, Strings.NoFollowBtn, CtlFont)))) + 12f;
             inner = Mathf.Max(inner, parW * 2f + RowGap);
 
+            // the transparency slider's name and value share a line
+            inner = Mathf.Max(inner, Mathf.Ceil(TextWidth(font, Strings.PanelTransparency, CtlFont) + TextWidth(font, "95 %", CtlFont)) + 16f);
             float y = -CPad;
-            float half = (inner - RowGap) * 0.5f; // side-by-side button pairs
 
             // --- title: the mod's name; hover for version and author ---
             var title = NewText("Title", controlsPanel, font, Strings.ModTitle, CtlFont, DigitLight);
@@ -763,28 +790,26 @@ namespace ScopeTdcControls
 
             // --- target bearing follow-up: blue lamp in the header = NOT following ---
             y = Header(font, Strings.BearingHeader, y, inner, true, () => Strings.TipBearingHeader);
-            var fol = NewRect("Btn_Follow", controlsPanel);
-            PlaceV(fol, CPad, y, half, RowH);
-            btnFollow = BuildButton(fol, font, Strings.FollowBtn, CtlFont, () => SetFollowUp(true), () => Strings.TipFollow);
-            var nof = NewRect("Btn_NoFollow", controlsPanel);
-            PlaceV(nof, CPad + half + RowGap, y, half, RowH);
-            btnNoFollow = BuildButton(nof, font, Strings.NoFollowBtn, CtlFont, () => SetFollowUp(false), () => Strings.TipNoFollow);
+            var fol = NewRect("Sel_Follow", controlsPanel);
+            PlaceV(fol, CPad, y, inner, RowH);
+            segFollow = BuildSegmented(fol, font, new[] { Strings.FollowBtn, Strings.NoFollowBtn },
+                new Func<string>[] { () => Strings.TipFollow, () => Strings.TipNoFollow },
+                i => SetFollowUp(i == 0));
             y -= RowH + RowGap;
             Divider(ref y, inner);
 
             // --- parallax direction ---
             y = Header(font, Strings.ParallaxHeader, y, inner, false, () => Strings.TipParallaxHeader);
-            var fwd = NewRect("Btn_ParFwd", controlsPanel);
-            PlaceV(fwd, CPad, y, half, RowH);
-            btnParFwd = BuildButton(fwd, font, Strings.ParForward, CtlFont, () => SetParallax(Parallax.Forward), () => Strings.TipParForward);
-            var back = NewRect("Btn_ParBack", controlsPanel);
-            PlaceV(back, CPad + half + RowGap, y, half, RowH);
-            btnParBack = BuildButton(back, font, Strings.ParBackward, CtlFont, () => SetParallax(Parallax.Backward), () => Strings.TipParBackward);
+            var par = NewRect("Sel_Parallax", controlsPanel);
+            PlaceV(par, CPad, y, inner, RowH);
+            segParallax = BuildSegmented(par, font, new[] { Strings.ParForward, Strings.ParBackward },
+                new Func<string>[] { () => Strings.TipParForward, () => Strings.TipParBackward },
+                i => SetParallax(i == 0 ? Parallax.Forward : Parallax.Backward));
             y -= RowH + RowGap;
             Divider(ref y, inner);
 
             // --- extra windows on/off: independent, so check boxes ---
-            y = Header(font, Strings.WindowsHeader, y, inner, false, () => Strings.TipWindowsHeader);
+            y = Header(font, Strings.PanelHeader, y, inner, false, () => Strings.TipWindowsHeader);
             windowChecks.Clear();
             MakeCheck(font, Strings.WinTrueBearing, ref y, inner, () => GyroConfig.ShowTrueBearing, v => { GyroConfig.ShowTrueBearing = v; GyroConfig.Save("ShowTrueBearing", v); HideTip(); }, () => Strings.TipWinTrueBearing, controlsPanel, windowChecks);
             MakeCheck(font, Strings.WinGyros, ref y, inner, () => GyroConfig.ShowGyros, v => { GyroConfig.ShowGyros = v; GyroConfig.Save("ShowGyros", v); HideTip(); }, () => Strings.TipWinGyros, controlsPanel, windowChecks);
@@ -802,6 +827,7 @@ namespace ScopeTdcControls
             MakeCheck(font, Strings.WinSternSet, ref y, inner, () => GyroConfig.ShowSternGyroSet, v => { if (v != GyroConfig.ShowSternGyroSet) SetSternSetWindow(v); }, () => Strings.TipWinSternSet, controlsPanel, windowChecks, () => SternGroup() != null);
             MakeCheck(font, Strings.WinTorpedo, ref y, inner, () => GyroConfig.ShowTorpedo, v => { GyroConfig.ShowTorpedo = v; GyroConfig.Save("ShowTorpedo", v); HideTip(); }, () => Strings.TipWinTorpedo, controlsPanel, windowChecks);
             MakeCheck(font, Strings.WinLever, ref y, inner, () => GyroConfig.ShowLever, v => { if (v != GyroConfig.ShowLever) ToggleLeverWindow(); }, () => Strings.TipWinLever, controlsPanel, windowChecks);
+            MakeTransparencySlider(font, ref y, inner);
             btnResetSizes = MakeButton(controlsPanel, font, Strings.ResetSizes, ref y, inner, ResetWindowSizes, () => Strings.TipResetSizes);
             btnResetPositions = MakeButton(controlsPanel, font, Strings.ResetPositions, ref y, inner, ResetWindowPositions, () => Strings.TipResetPositions);
             Divider(ref y, inner);
@@ -856,7 +882,7 @@ namespace ScopeTdcControls
             var div = NewRect("Divider", controlsPanel);
             PlaceV(div, CPad, y, inner, 1.5f);
             var di = div.gameObject.AddComponent<Image>();
-            di.color = FrameEdge;
+            di.color = ModernDivider;
             di.raycastTarget = false;
             y -= 1.5f + RowGap + 2f;
         }
@@ -939,7 +965,7 @@ namespace ScopeTdcControls
         void BuildSettings(TMP_FontAsset font)
         {
             settingsPanel = NewRect("GyroSettings", controlsPanel);
-            Frame(settingsPanel, true);
+            Frame(settingsPanel, true, MenuCornerRadius);
             settingsPanel.gameObject.AddComponent<WheelGuard>(); // the wheel scrolls the list, not the scope
 
             // the rows sit in a content rect inside a clipping viewport; the drop-down is cut to
@@ -1082,6 +1108,7 @@ namespace ScopeTdcControls
 
             var bg = row.gameObject.AddComponent<Image>();
             bg.color = Color.clear;
+            Round(bg, ButtonCornerRadius);
             bg.raycastTarget = true;
 
             // check box
@@ -1091,17 +1118,16 @@ namespace ScopeTdcControls
             box.sizeDelta = new Vector2(13f, 13f);
             box.anchoredPosition = new Vector2(3f, 0f);
             var boxImg = box.gameObject.AddComponent<Image>();
-            boxImg.color = DrumBlack;
+            boxImg.color = ModernInset;
+            Round(boxImg, CheckCornerRadius);
             boxImg.raycastTarget = false;
-            var boxEdge = box.gameObject.AddComponent<Outline>();
-            boxEdge.effectColor = FrameEdge;
-            boxEdge.effectDistance = new Vector2(1f, -1f);
 
             var fill = NewRect("Fill", box);
             fill.anchorMin = fill.anchorMax = fill.pivot = new Vector2(0.5f, 0.5f);
             fill.sizeDelta = new Vector2(7f, 7f);
             var fillImg = fill.gameObject.AddComponent<Image>();
-            fillImg.color = BtnSelected;
+            fillImg.color = ModernAccent;
+            Round(fillImg, 2f);
             fillImg.raycastTarget = false;
 
             var label = NewText("Text", row, font, text, CtlFont, DigitLight);
@@ -1170,11 +1196,9 @@ namespace ScopeTdcControls
             tipPanel.anchorMin = tipPanel.anchorMax = new Vector2(0.5f, 0.5f);
             tipPanel.pivot = new Vector2(0f, 1f);
             var bg = tipPanel.gameObject.AddComponent<Image>();
-            bg.color = new Color(0.08f, 0.07f, 0.06f, 0.96f);
+            bg.color = ModernPopup;
+            Round(bg, PopupCornerRadius);
             bg.raycastTarget = false;
-            var edge = tipPanel.gameObject.AddComponent<Outline>();
-            edge.effectColor = FrameEdge;
-            edge.effectDistance = new Vector2(1f, -1f);
             var cg = tipPanel.gameObject.AddComponent<CanvasGroup>();
             cg.blocksRaycasts = false;
             cg.interactable = false;
@@ -1189,14 +1213,13 @@ namespace ScopeTdcControls
             tipPanel.gameObject.SetActive(false);
         }
 
-        static void Frame(RectTransform r, bool raycast)
+        /// <summary>The menu's and the counters' background: the Ships in Sight! panel, rounded, no edge line.</summary>
+        static void Frame(RectTransform r, bool raycast, float radius)
         {
             var frame = r.gameObject.AddComponent<Image>();
-            frame.color = FrameColor;
+            frame.color = ModernPanel;
+            Round(frame, radius);
             frame.raycastTarget = raycast;
-            var edge = r.gameObject.AddComponent<Outline>();
-            edge.effectColor = FrameEdge;
-            edge.effectDistance = new Vector2(1f, -1f);
         }
 
         // the boat's control boxes are painted off-white: the dial and lever windows match
@@ -1210,7 +1233,9 @@ namespace ScopeTdcControls
             var frame = r.gameObject.AddComponent<Image>();
             frame.sprite = RoundedBoxSprite();
             frame.type = Image.Type.Sliced;   // corners keep their size whatever the window size
-            frame.color = BoxColor * InteriorTint();
+            var c = BoxColor * InteriorTint();
+            c.a = BoxAlpha; // the PANEL section's transparency
+            frame.color = c;
             frame.raycastTarget = true;
             var edge = r.gameObject.AddComponent<Outline>();
             edge.effectColor = BoxEdge;
@@ -1425,8 +1450,8 @@ namespace ScopeTdcControls
             public void Paint(bool selected, bool available)
             {
                 Button.interactable = available;
-                Bg.color = selected ? BtnSelected : (Hover && available ? BtnHover : BtnIdle);
-                Color txt = selected ? DigitDark : DigitLight;
+                Bg.color = selected ? ModernPressed : (Hover && available ? ModernHover : ModernButton);
+                Color txt = DigitLight;
                 if (!available) txt.a = 0.35f;
                 Label.color = txt;
             }
@@ -1446,11 +1471,9 @@ namespace ScopeTdcControls
                         UnityEngine.Events.UnityAction onClick, Func<string> tip)
         {
             var bg = r.gameObject.AddComponent<Image>();
-            bg.color = BtnIdle;
+            bg.color = ModernButton;
+            Round(bg, ButtonCornerRadius);
             bg.raycastTarget = true;
-            var outline = r.gameObject.AddComponent<Outline>();
-            outline.effectColor = new Color(0f, 0f, 0f, 0.8f);
-            outline.effectDistance = new Vector2(1f, -1f);
 
             var label = NewText("Text", r, font, text, fontSize, DigitLight);
             label.fontStyle = FontStyles.Bold;
@@ -1533,6 +1556,7 @@ namespace ScopeTdcControls
             public bool Tubes;    // the torpedo tube indicator
             public bool Bearing;  // the TDC target bearing window
             public bool TrueBearing; // the TRUE bearing counter
+            public bool Counter;  // a gyro angle counter row (TDC, parallax, bow / stern): they move together
             public bool GyroSet;  // the bow gyro setting panel
             public bool SternGyroSet; // the stern gyro setting panel
             bool dragging;
@@ -1542,6 +1566,8 @@ namespace ScopeTdcControls
             public void OnBeginDrag(PointerEventData e)
             {
                 dragging = CtrlHeld || !GyroConfig.CtrlDragToMove; // setting off: a plain drag on the background moves it
+                if (TrueBearing && GyroConfig.TrueLocked) dragging = false; // "Lock position" from its menu
+                if (Counter && GyroConfig.GyrosLocked) dragging = false;   // the gyro counters' "Lock position"
                 if (!dragging) { e.pointerDrag = null; return; }
                 if (Owner != null) Owner.HideTip();
             }
@@ -1560,8 +1586,7 @@ namespace ScopeTdcControls
             {
                 if (Tubes) { GyroConfig.TubesOffsetX += d.x; GyroConfig.TubesOffsetY += d.y; }
                 else if (Bearing) { GyroConfig.BearingOffsetX += d.x; GyroConfig.BearingOffsetY += d.y; }
-                else if (TrueBearing && InBinoculars()) { GyroConfig.TrueBinoOffsetX += d.x; GyroConfig.TrueBinoOffsetY += d.y; }
-                else if (TrueBearing) { GyroConfig.TrueOffsetX += d.x; GyroConfig.TrueOffsetY += d.y; }
+                else if (TrueBearing) { if (Owner != null) Owner.MoveTrue(d); } // its own spot, not tied to the gyro counters
                 else if (GyroSet) { GyroConfig.GyroSetOffsetX += d.x; GyroConfig.GyroSetOffsetY += d.y; }
                 else if (SternGyroSet) { GyroConfig.SternSetOffsetX += d.x; GyroConfig.SternSetOffsetY += d.y; }
                 else if (TurnRate) DragAnchorable(AnchoredWindow.TurnRate, d);
@@ -1586,8 +1611,7 @@ namespace ScopeTdcControls
             {
                 if (Tubes) { GyroConfig.Save("TubesOffsetX", GyroConfig.TubesOffsetX); GyroConfig.Save("TubesOffsetY", GyroConfig.TubesOffsetY); }
                 else if (Bearing) { GyroConfig.Save("BearingOffsetX", GyroConfig.BearingOffsetX); GyroConfig.Save("BearingOffsetY", GyroConfig.BearingOffsetY); }
-                else if (TrueBearing && InBinoculars()) { GyroConfig.Save("TrueBinoOffsetX", GyroConfig.TrueBinoOffsetX); GyroConfig.Save("TrueBinoOffsetY", GyroConfig.TrueBinoOffsetY); }
-                else if (TrueBearing) { GyroConfig.Save("TrueOffsetX", GyroConfig.TrueOffsetX); GyroConfig.Save("TrueOffsetY", GyroConfig.TrueOffsetY); }
+                else if (TrueBearing) { if (Owner != null) Owner.SaveTruePos(InBinoculars()); }
                 else if (GyroSet) { GyroConfig.Save("GyroSetOffsetX", GyroConfig.GyroSetOffsetX); GyroConfig.Save("GyroSetOffsetY", GyroConfig.GyroSetOffsetY); }
                 else if (SternGyroSet) { GyroConfig.Save("SternSetOffsetX", GyroConfig.SternSetOffsetX); GyroConfig.Save("SternSetOffsetY", GyroConfig.SternSetOffsetY); }
                 else if (TurnRate) SaveAnchoring(AnchoredWindow.TurnRate);
@@ -1909,6 +1933,10 @@ namespace ScopeTdcControls
         static readonly string[] MenuTypes =
         {
             "UBOAT.Game.UI.EscapeMenu",
+            // the save / load screens: hooked themselves, not only learnt from the escape menu as
+            // it opens (its fields can still be empty then, and they open in other ways too)
+            "UBOAT.Game.UI.LoadGameStateUI",
+            "UBOAT.Game.UI.SaveGameStateUI",
             "UBOAT.Game.Scene.UI.MainMenu.SettingsMenu",
             "UBOAT.Game.UI.CrewListUI",
             "UBOAT.Game.UI.CrewSpecializationsUI",
@@ -1975,7 +2003,9 @@ namespace ScopeTdcControls
         {
             if (go == null) return;
             menuObjects.RemoveAll(o => o == null); // destroyed with an old scene
-            if (!menuObjects.Contains(go)) menuObjects.Add(go);
+            if (menuObjects.Contains(go)) return;
+            menuObjects.Add(go);
+            if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " menu window learnt: " + go.name);
         }
 
         /// <summary>
@@ -2111,6 +2141,8 @@ namespace ScopeTdcControls
             }
         }
 
+        void OnDestroy() { SuppressStandalone(false); }
+
         void LateUpdate()
         {
             LateUpdateLayout();
@@ -2120,8 +2152,8 @@ namespace ScopeTdcControls
         void LateUpdateLayout()
         {
             SyncElevatorLayer(); // follows our canvas on and off, wherever that was switched
-            if (canvas == null || !canvas.enabled || counterPanel == null) return;
-            if (periscopeUI == null || !periscopeUI.isActiveAndEnabled) { SetVisible(false); return; }
+            if (canvas == null || !canvas.enabled || counterPanel == null) { SuppressStandalone(false); return; }
+            if (periscopeUI == null || !periscopeUI.isActiveAndEnabled) { SetVisible(false); SuppressStandalone(false); return; }
 
             bool uiHidden = GameUiHidden();
             var tdc = Tdc();
@@ -2129,11 +2161,13 @@ namespace ScopeTdcControls
             SidebarButton.SetHidden(binoculars); // our sidebar button too
             bool show = tdc != null && !(uiHidden && GyroConfig.HideWithGameUI) && !binoculars; // nothing of ours on the bridge binoculars
             counterPanel.gameObject.SetActive(show && GyroConfig.ShowGyros && GyroConfig.ControlsVisible); // hidden with the sidebar button too
+            UpdateBearingIconHover();
             // the TRUE bearing counter: with the other windows, or alone on the binoculars if that setting is on
-            bool trueOn = trueRow != null && GyroConfig.ControlsVisible
+            bool trueOn = trueRow != null && (GyroConfig.ControlsVisible || GyroConfig.TrueAlways) // "Show always": also with our windows hidden
                           && (binoculars ? GyroConfig.TrueBearingOnBinoculars && !(uiHidden && GyroConfig.HideWithGameUI)
-                                         : show && GyroConfig.ShowTrueBearing)
-                          && !StandaloneTrueBearingShown(); // the stand-alone mod's counter takes over
+                                         : show && GyroConfig.ShowTrueBearing);
+            // while our windows (or our TRUE counter) are up, the True Bearing on Periscope mod's counter stays hidden
+            SuppressStandalone((show && GyroConfig.ControlsVisible) || trueOn);
             if (trueRow != null && trueRow.Panel.gameObject.activeSelf != trueOn) trueRow.Panel.gameObject.SetActive(trueOn);
             if (controlsPanel != null)
             {
@@ -2394,13 +2428,11 @@ namespace ScopeTdcControls
             // parallax direction: indicator only while auto is on
             bool fwd = Parallax.IsForward(tdc);
             bool manualPar = !GyroConfig.AutoParallax;
-            btnParFwd.Paint(fwd, manualPar);
-            btnParBack.Paint(!fwd, manualPar);
+            if (segParallax != null) { segParallax.Set(fwd ? 0 : 1); segParallax.Interactable = manualPar; }
 
             bool follow = tdc.BearingFollowUpEnabled;
             if (followLamp != null) followLamp.Set(!follow, LampBlue); // blue = NOT following, dark = following
-            if (btnFollow != null) btnFollow.Paint(follow, true);
-            if (btnNoFollow != null) btnNoFollow.Paint(!follow, true);
+            if (segFollow != null) segFollow.Set(follow ? 0 : 1);
             if (btnResetSizes != null) btnResetSizes.Paint(false, true);
             if (btnResetPositions != null) btnResetPositions.Paint(false, true);
             if (btnSettings != null) btnSettings.Paint(settingsOpen, true);
@@ -2415,9 +2447,9 @@ namespace ScopeTdcControls
             {
                 bool on = c.Enabled == null || c.Enabled();
                 c.Fill.enabled = c.Get();
-                c.Fill.color = on ? BtnSelected : new Color(BtnSelected.r, BtnSelected.g, BtnSelected.b, 0.35f);
+                c.Fill.color = on ? ModernAccent : new Color(ModernAccent.r, ModernAccent.g, ModernAccent.b, 0.35f);
                 if (c.Label != null) c.Label.color = on ? DigitLight : new Color(DigitLight.r, DigitLight.g, DigitLight.b, 0.38f);
-                c.Bg.color = c.Hover && on ? new Color(BtnHover.r, BtnHover.g, BtnHover.b, 0.6f) : Color.clear;
+                c.Bg.color = c.Hover && on ? new Color(ModernHover.r, ModernHover.g, ModernHover.b, 0.6f) : Color.clear;
             }
         }
 
@@ -2657,14 +2689,7 @@ namespace ScopeTdcControls
             controlsPanel.anchoredPosition = basePos + new Vector2(GyroConfig.ControlsOffsetX, GyroConfig.ControlsOffsetY)
                 + new Vector2(0f, (controlsFullH - controlsPanel.sizeDelta.y) * (1f - pivot.y) * GyroConfig.Scale); // rolled up: the title bar stays put
 
-            if (settingsPanel != null)
-            {
-                // hang the drop-down under the panel, flush with the side that faces away from the elevator
-                float px = pivot.x;
-                settingsPanel.anchorMin = settingsPanel.anchorMax = new Vector2(px, 0f);
-                settingsPanel.pivot = new Vector2(px, 1f);
-                settingsPanel.anchoredPosition = new Vector2(0f, -3f);
-            }
+            PlaceSettingsBeside(); // to the left of the menu in the right half of the screen, else to its right
         }
 
         /// <summary>Screen bounds of the periscope raise/lower buttons (vanilla PeriscopeUI).</summary>

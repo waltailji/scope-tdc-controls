@@ -88,7 +88,7 @@ namespace ScopeTdcControls
             lastTint = tint;
 
             Color c = BoxColor * tint;
-            c.a = BoxColor.a;
+            c.a = BoxAlpha; // the PANEL section's transparency
             for (int i = boxFrames.Count - 1; i >= 0; i--)
             {
                 if (boxFrames[i] == null) { boxFrames.RemoveAt(i); continue; }

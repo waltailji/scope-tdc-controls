@@ -333,7 +333,16 @@ namespace ScopeTdcControls
         }
 
         // ---- window toggles on the control panel ----
-        public static string WindowsHeader { get { return T("FENSTER", "WINDOWS"); } }
+        public static string PanelHeader { get { return T("TAFEL", "PANEL"); } }
+        public static string PanelTransparency { get { return T("Transparenz", "Transparency"); } }
+        public static string TipPanelTransparency
+        {
+            get
+            {
+                return T("<b>Transparenz</b>\nWie durchsichtig der weiße Hintergrund der Fenster ist (Rechner, Schalter, Rohre, Hebel...): 0 % = deckend, bis 95 %. Skalen, Zeiger und Schrift bleiben deckend; Winkelzähler und Menü behalten ihr eigenes Aussehen. Wird gespeichert.",
+                         "<b>Transparency</b>\nHow see-through the white background of the windows is (dials, switches, tubes, lever...): 0 % = solid, up to 95 %. Scales, pointers and lettering stay solid; the angle counters and this menu keep their own look. Remembered between sessions.");
+            }
+        }
         public static string WinGyros { get { return T("Schusswinkel", "Gyro angles"); } }
         public static string TipWinGyros
         {
@@ -401,8 +410,8 @@ namespace ScopeTdcControls
         {
             get
             {
-                return T("<b>Fenster</b>\nZusätzliche Fenster dieses Mods ein- oder ausblenden. Angehakt = sichtbar. Wird gespeichert.",
-                         "<b>Windows</b>\nShow or hide this mod's extra windows. Checked = shown. Remembered between sessions.");
+                return T("<b>Tafel</b>\nZusätzliche Fenster dieses Mods ein- oder ausblenden (angehakt = sichtbar) und wie durchsichtig ihr weißer Hintergrund ist. Wird gespeichert.",
+                         "<b>Panel</b>\nShow or hide this mod's extra windows (checked = shown), and how see-through their white background is. Remembered between sessions.");
             }
         }
 
@@ -597,6 +606,21 @@ namespace ScopeTdcControls
 
         // ---- TRUE bearing counter ----
         public static string TrueLabel { get { return T("RW", "TRUE"); } }
+        public static string MenuTrueTitle { get { return T("RECHTWEISENDE PEILUNG", "TRUE BEARING"); } }
+        public static string MenuTrueSimple { get { return T("Einfach", "Simple"); } }
+        public static string MenuTrueAlways { get { return T("Immer zeigen", "Show always"); } }
+        public static string MenuTrueAnchor { get { return T("An Winkelzähler binden", "Anchor to gyros"); } }
+        public static string TipMenuTrueAnchor { get { return T("An: bleibt in seinem Abstand zum TDC-Winkelzähler und wandert mit ihm. Aus: hat seinen eigenen Platz.", "On: keeps its distance from the TDC gyro angle counter and moves with it. Off: has a spot of its own."); } }
+        public static string MenuGyroTitle { get { return T("SCHUSSWINKEL", "GYRO ANGLE"); } }
+        public static string TipMenuGyroLock { get { return T("Ziehen mit der Maus verschiebt die Winkelzähler (TDC, Parallaxe, Bug / Heck) nicht.", "Dragging with the mouse doesn't move the gyro angle counters (TDC, parallax, bow / stern)."); } }
+        public static string MenuTrueLock { get { return T("Position sperren", "Lock position"); } }
+        public static string MenuTrueTop { get { return T("Position oben", "Position top"); } }
+        public static string MenuTrueBottom { get { return T("Position unten", "Position bottom"); } }
+        public static string TipMenuTrueSimple { get { return T("Nur die Ziffern: ohne \"RW\" und Gradzeichen.", "The digits alone: no \"TRUE\" label or degree sign."); } }
+        public static string TipMenuTrueAlways { get { return T("Bleibt sichtbar, auch wenn die übrigen Fenster dieses Mods ausgeblendet sind (Seitenleistenknopf oder Tastenkürzel).", "Stays visible even while this mod's other windows are hidden (sidebar button or hotkey)."); } }
+        public static string TipMenuTrueLock { get { return T("Ziehen mit der Maus verschiebt die Anzeige nicht.", "Dragging with the mouse doesn't move it."); } }
+        public static string TipMenuTrueTop { get { return T("Oben an den Bildschirm setzen, mittig über dem Peilband.", "Put it at the top of the screen, centred on the bearing tape."); } }
+        public static string TipMenuTrueBottom { get { return T("Unten mittig über die Werkzeugleiste des Sehrohrs setzen.", "Put it at the bottom, centred above the periscope's toolbar."); } }
         public static string WinTrueBearing { get { return T("Rechtweisende Peilung", "True bearing"); } }
         public static string TipWinTrueBearing
         {
@@ -610,8 +634,8 @@ namespace ScopeTdcControls
         {
             get
             {
-                return T("<b>Rechtweisende Peilung (RW)</b>\nWohin das Sehrohr blickt, bezogen auf Nord: Peilung vom Bug plus Kurs des Boots. Zum Eintragen von Kontakten in die Karte.",
-                         "<b>True bearing</b>\nWhere the scope is looking, from north: the bearing from the bow plus the boat's heading. For plotting contacts on the map.");
+                return T("<b>Rechtweisende Peilung (RW)</b>\nWohin das Sehrohr blickt, bezogen auf Nord: Peilung vom Bug plus Kurs des Boots. Zum Eintragen von Kontakten in die Karte.\nRechtsklick: Einfach, Immer zeigen, Position sperren, An Winkelzähler binden, oben / unten.",
+                         "<b>True bearing</b>\nWhere the scope is looking, from north: the bearing from the bow plus the boat's heading. For plotting contacts on the map.\nRight-click: Simple, Show always, Lock position, Anchor to gyros, top / bottom.");
             }
         }
 
@@ -724,6 +748,17 @@ namespace ScopeTdcControls
         public static string MenuDrain { get { return T("Lenzen", "Drain"); } }
         public static string MenuLaunch { get { return T("Ausstoßen", "Launch"); } }
         public static string LeverDoorNotOpen { get { return T("<color=#e07060>Mündungsklappe nicht offen</color> (Rechtsklick auf das Rohr in der Rohranzeige)", "<color=#e07060>Outer door not open</color> (right-click the tube in the tube indicator)"); } }
+        public static string MenuAllTubes { get { return T("ALLE ROHRE", "ALL TUBES"); } }
+        public static string MenuAllFore { get { return T("ALLE BUGROHRE", "ALL FORE TUBES"); } }
+        public static string MenuAllAft { get { return T("ALLE HECKROHRE", "ALL AFT TUBES"); } }
+        public static string MenuFloodAll { get { return T("Alle fluten", "Flood all"); } }
+        public static string MenuOpenAll { get { return T("Alle Klappen auf", "Open all"); } }
+        public static string MenuCloseAll { get { return T("Alle Klappen zu", "Close all"); } }
+        public static string MenuDrainAll { get { return T("Alle lenzen", "Drain all"); } }
+        public static string TipMenuFloodAll { get { return T("Jedes geladene, ungeflutete Rohr dieser Gruppe fluten (die Zahl: wie viele).", "Flood every loaded, unflooded tube of this group (the number: how many)."); } }
+        public static string TipMenuOpenAll { get { return T("Die Mündungsklappe jedes gefluteten Rohrs dieser Gruppe öffnen (die Zahl: wie viele).", "Open the outer door of every flooded tube of this group (the number: how many)."); } }
+        public static string TipMenuCloseAll { get { return T("Jede offene Mündungsklappe dieser Gruppe schließen (die Zahl: wie viele).", "Shut every open outer door of this group (the number: how many)."); } }
+        public static string TipMenuDrainAll { get { return T("Jedes geflutete Rohr dieser Gruppe mit geschlossener Mündungsklappe lenzen (die Zahl: wie viele).", "Drain every flooded tube of this group whose outer door is shut (the number: how many)."); } }
         public static string MenuNothing { get { return T("Gerade nichts zu tun", "Nothing to do right now"); } }
         public static string MenuMaintain { get { return T("Torpedo warten", "Maintain torpedo"); } }
         public static string MenuEscalate { get { return T("Wartung dringend", "Escalate maintenance"); } }
@@ -1181,6 +1216,7 @@ namespace ScopeTdcControls
                        + range
                        + T(" Ausgegraut, solange niemand am Rechner sitzt; die übrigen Zähler sind dann ausgeblendet.",
                            " Greyed out while nobody is at the TDC; the other counters are hidden then.")
+                       + T("\nRechtsklick: Position sperren.", "\nRight-click: Lock position.")
                       ;
             }
         }

@@ -156,8 +156,8 @@ namespace ScopeTdcControls
                 tip.anchorMin = tip.anchorMax = new Vector2(0f, 0f);
                 tip.pivot = new Vector2(0f, 0.5f);
                 var tipBg = tip.gameObject.AddComponent<Image>();
-                tipBg.color = new Color(0.05f, 0.06f, 0.08f, 0.94f);
-                RoundValueBox(tipBg);
+                tipBg.color = ModernPopup;
+                Round(tipBg, PopupCornerRadius);
                 tipBg.raycastTarget = false;
                 tipText = NewText("Text", tip, ResolveFont(), "", 13f, TimeColor);
                 tipText.alignment = TextAlignmentOptions.MidlineLeft;

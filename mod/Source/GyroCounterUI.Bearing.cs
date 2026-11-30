@@ -241,12 +241,17 @@ namespace ScopeTdcControls
 
         // ------------------------------------------------------------------ counter icon
 
-        /// <summary>A small dial icon just left of the gyro angle counter: opens / closes the target bearing window.</summary>
+        /// <summary>
+        /// A small dial icon just left of the gyro angle counter: opens / closes the target bearing
+        /// window. Hidden until the mouse is over the counter (UpdateBearingIconHover).
+        /// </summary>
         void BuildBearingIcon()
         {
             if (counterPanel == null) return;
             bearingIconBtn = LeftOfRowIcon(counterPanel, "TargetBearingIcon");
             MakeIconToggle(bearingIconBtn, () => GyroConfig.ShowBearing, () => SetBearingWindow(!GyroConfig.ShowBearing), () => Strings.TipBearingIcon);
+            bearingIconBtn.gameObject.AddComponent<HoverPopIcon>();
+            bearingIconBtn.gameObject.SetActive(false);
         }
 
         /// <summary>A square just left of a counter row, as tall as the row.</summary>
@@ -278,11 +283,9 @@ namespace ScopeTdcControls
         {
             var t = new IconToggle { IsOpen = isOpen };
             t.Bg = r.gameObject.AddComponent<Image>();
-            t.Bg.color = BtnIdle;
+            t.Bg.color = ModernButton;
+            Round(t.Bg, ButtonCornerRadius);
             t.Bg.raycastTarget = true;
-            var edge = r.gameObject.AddComponent<Outline>();
-            edge.effectColor = FrameEdge;
-            edge.effectDistance = new Vector2(1f, -1f);
 
             var ir = NewRect("Icon", r);
             ir.anchorMin = Vector2.zero; ir.anchorMax = Vector2.one;
@@ -319,8 +322,8 @@ namespace ScopeTdcControls
                 if (t.Bg == null) { iconToggles.RemoveAt(i); continue; } // its window was rebuilt
                 if (!t.Bg.isActiveAndEnabled) continue;
                 bool open = t.IsOpen();
-                t.Bg.color = open ? BtnSelected : (t.Hover ? BtnHover : BtnIdle);
-                t.Img.color = open ? DigitDark : DigitLight;
+                t.Bg.color = open ? ModernPressed : (t.Hover ? ModernHover : ModernButton);
+                t.Img.color = DigitLight;
             }
         }
 
