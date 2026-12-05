@@ -5,21 +5,21 @@ Ever been in the middle of a convoy setting up shots from your bow and stern tub
 To see how I use the mod, watch [url=https://www.youtube.com/watch?v=tEUwLaamtOc]my YouTube video[/url].
 
 [h2]Gyro angle digital display[/h2]
-Rolling-drum counters (to place around the bearing tape):
+Rolling-drum counters:
 [list]
-[*][b]TRUE[/b] - where the scope is looking, as a compass bearing (optionally on binoculars; yields to the True Bearing on Periscope mod)
-[*][b]TDC Gyro[/b] - the gyro angle the TDC computes; its blue lamp is lit while not following (click it to toggle follow-up)
+[*][b]TRUE[/b] - where the scope is looking, as a compass bearing (optionally on binoculars); right-click for display and position options
+[*][b]TDC Gyro[/b] - the gyro angle the TDC computes; blue lamp lit while not following (click to toggle)
 [*][b]Parallax[/b] - the correction the TDC adds (+/-)
 [*][b]Bow / Stern[/b] - the angle the tube gyros are actually set to; the selected receiver's lamp is green when set, red while synchronizing
 [/list]
-Greyed out when nobody is at the TDC. [b]Double-click a Bow/Stern counter[/b] to switch to that receiver: the scope swings round until the TDC angle matches those tubes. Dial icons beside the counters open the target bearing and gyro setting windows.
+Greyed out when nobody is at the TDC. [b]Double-click a Bow/Stern counter[/b] to switch to that receiver: the scope swings round until the TDC angle matches those tubes. Hover a counter for its dial icon; right-click to lock its position.
 
 [h2]Mod control panel[/h2]
-Beside the periscope raise/lower control (roll it up with the caret):
+Beside the periscope raise/lower control; settings open beside it:
 [list]
 [*][b]Target bearing[/b] - Follow / Not follow
 [*][b]Parallax mode[/b] - Forward / Backward
-[*][b]Windows[/b] - show or hide each window, reset their sizes
+[*][b]Panel[/b] - show or hide each window, dial window transparency, reset sizes / positions
 [/list]
 A sidebar button on the scope screen shows or hides it all.
 
@@ -27,14 +27,14 @@ A sidebar button on the scope screen shows or hides it all.
 [b]AOB[/b], [b]target speed[/b] and [b]target distance[/b], styled after the real TDC.
 [list]
 [*]Turn a dial, click a value on its scale, or use the mouse wheel; Shift = fine
-[*][b]Type a value[/b] - click the value box under a dial (here and on the spread, gyro setting, bearing and depth dials); out-of-range values are refused
+[*][b]Type a value[/b] - click the value box under any dial; out-of-range values are refused
 [*][b]AOB[/b] - angle on bow, port or starboard, of target; switch to disable TDC's [b]AOB motor[/b]
 [*][b]Voice callouts[/b] - the crew member at the scope announces what you dial in (as on stock TDC data entry)
 [*][b]Time to impact[/b] - drums with the torpedo's run time in seconds
 [/list]
 
 [h2]TDC target bearing[/h2]
-The Zielrichtung fine (10 deg a turn) and coarse dials: brass needle = bearing source, red flag = the TDC's bearing. Turn or click to set it by hand; the TDC turns to it smoothly so AOB tracking keeps up. With follow-up on, the TDC pulls it back to the needle.
+The Zielrichtung fine (10 deg a turn) and coarse dials: brass needle = bearing source, red flag = the TDC's bearing. Turn or click to set it by hand; the TDC turns to it smoothly. With follow-up on, the TDC pulls it back to the needle.
 
 [h2]Torpedo room gyro setting[/h2]
 Brass needle = angle received from the TDC, red flag = angle set on the tubes; the game's own auto / manual logic applies.
@@ -48,7 +48,7 @@ Pops up for spreads (or always, with its check box), anchored beside the TDC dia
 [list]
 [*][b]Target length[/b] - turning ring dial setting the length the spread covers
 [*][b]Spread angle[/b] - brass needle = computed angle, red flag = angle set (drag it by hand)
-[*][b]Spread motor[/b] switch - on: the spread angle is computed from target length; off: allows manually setting the spread angle directly
+[*][b]Spread motor[/b] switch - on: the spread angle is computed from target length; off: set the spread angle by hand
 [/list]
 
 [h2]Own angular speed[/h2]
@@ -56,8 +56,8 @@ Optional TDC rate-of-turn knob (-3 to 3 deg/s) for firing while turning; pops up
 
 [h2]Torpedo tubes[/h2]
 SH3-style tube statuses, fore and aft rows: black = empty, grey = loaded, yellow = maintenance, blue = flooded, green = selected, red = firing.
-Click to select, double-click to flood or drain, right-click for Launch, outer door and Flood / Drain; Ctrl+click fires a tube with its own launch lever; hover a tube for its status and torpedo type.
-[b]Outer doors[/b]: open a flooded tube's door by hand (3 s, grey + swept away); tubes fire only with the door open, then stay flooded and empty (grey X) until you shut the door and drain them.
+Click to select, double-click to flood or drain, right-click for tube actions and maintenance, or outside the tubes for Flood / Open / Close / Drain all; Ctrl+click fires a tube with its own launch lever; hover a tube for its status and torpedo type.
+[b]Outer doors[/b]: open a flooded tube's door by hand; tubes fire only with the door open, then stay flooded and empty (grey X) until you shut the door and drain them.
 
 [h2]Torpedo settings[/h2]
 SH3-style torpedo settings window when a tube is selected:
@@ -69,7 +69,7 @@ SH3-style torpedo settings window when a tube is selected:
 With the Torpedo Room mod installed, the settings are stored on each selected torpedo only ([url=https://steamcommunity.com/sharedfiles/filedetails/?id=3823181610]Torpedo Room[/url] recommended, not required).
 
 [h2]Torpedo run timers[/h2]
-A countdown per torpedo launched, near the top of the screen. Hover one for the torpedo's type; double-click it to watch that torpedo in the orbit camera.
+A countdown per torpedo launched, near the top of the screen. Hover one for the torpedo's type; double-click it to watch that torpedo in the orbit camera. A miss stays up while the torpedo can run; a hit, dud or premature flashes [b]IMPACT[/b], [b]DUD[/b] or [b]PREMATURE[/b].
 
 [h2]Firing & direction selectors[/h2]
 The boat's rotary switches, with its own knob clicks:
@@ -80,7 +80,7 @@ The boat's rotary switches, with its own knob clicks:
 A red [b]firing circuit lamp[/b] locks the switches for 4 s after each fire command.
 
 [h2]Launch lever[/h2]
-Spring-loaded Aus / Schuss: fires the selected tubes while its lamp is green. Red (tube not ready, wrong receiver, out of range, past the +/-135 deg stop) or dark (firing station off): hover for why.
+Spring-loaded Aus / Schuss: fires the selected tubes while its lamp is green. Red (tube not ready, wrong receiver, out of range, past the +/-135 deg stop) or dark (firing station off): hover for why. While green, the map shows your TDC's torpedo solution.
 
 [h2]Periscope - Raise / lower fully[/h2]
 Buttons above and below the stock periscope control run the scope fully up or down (a setting hides them with the stock control).
@@ -104,7 +104,7 @@ Buttons above and below the stock periscope control run the scope fully up or do
 [*][b]Stern shots from the scope[/b] - the torpedo panel no longer forces the receiver to Bow
 [*][b]Not following holds[/b] while a target is locked
 [*][b]Tube selection kept[/b] when hiding or showing the torpedo panel
-[*][b]Keep my scope bearing[/b] - a periscope comes back on the bearing you left it at (also after lock / unlock); works alongside Stop Moving My Scope
+[*][b]Keep my scope bearing[/b] - a periscope comes back on the bearing you left it at; works with Stop Moving My Scope
 [*][b]Stuck outer door[/b] - a tube's outer door saved part open is closed again when the game loads
 [/list]
 
@@ -116,7 +116,7 @@ Buttons above and below the stock periscope control run the scope fully up or do
 [*]Hidden while the game's menus are open and on the binoculars
 [/list]
 
-[b]Save game compatible[/b]: works with an existing career and can be added or removed at any time. It stores no data of its own in your save.
+[b]Save game compatible[/b]: works with an existing career, can be added or removed at any time, and stores nothing in your save.
 
 Built for UBOAT 2026.1 patch 21.
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using HarmonyLib;
 using UBOAT.Game.Scene.Entities;
 using UBOAT.Game.Scene.Items;
 using UnityEngine;
@@ -43,13 +44,12 @@ namespace ScopeTdcControls
             try
             {
                 Type runtime = null, status = null, prep = null;
-                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    if (snapshotType == null) snapshotType = asm.GetType("Landomatic.TorpedoRoom.TubeSnapshot", false);
-                    if (runtime == null) runtime = asm.GetType("Landomatic.TorpedoRoom.Runtime", false);
-                    if (status == null) status = asm.GetType("Landomatic.TorpedoRoom.PreparationStatus", false);
-                    if (prep == null) prep = asm.GetType("Landomatic.TorpedoRoom.Preparation", false);
-                }
+                // through Harmony, not AppDomain.CurrentDomain.GetAssemblies(): the game refuses AppDomain in
+                // its cached copy of a mod, which then loads only on the launch that compiles it
+                snapshotType = AccessTools.TypeByName("Landomatic.TorpedoRoom.TubeSnapshot");
+                runtime = AccessTools.TypeByName("Landomatic.TorpedoRoom.Runtime");
+                status = AccessTools.TypeByName("Landomatic.TorpedoRoom.PreparationStatus");
+                prep = AccessTools.TypeByName("Landomatic.TorpedoRoom.Preparation");
                 if (runtime == null || status == null || prep == null) return;
                 const BindingFlags any = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
                 statusMethod = runtime.GetMethod("Status", any, null, new[] { typeof(StoredTorpedo), typeof(bool) }, null);

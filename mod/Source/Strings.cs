@@ -189,8 +189,8 @@ namespace ScopeTdcControls
         {
             get
             {
-                return T("<b>Torpedo-Laufzeituhren</b>\nAn: Für jeden abgefeuerten Torpedo erscheint oben am Bildschirm ein Torpedo mit einer Uhr, die von seiner Laufzeit herunterzählt: beim Schuss aus den Werten des Vorhaltrechners für genau diesen Torpedo berechnet, auch wenn sein Rohr nicht gewählt war (in Spielzeit, auch in allen anderen Ansichten). Mehrere Torpedos stehen untereinander. Bei 0:00 verblasst der Eintrag über eine Minute. Zum Verschieben ziehen. Doppelklick auf einen Eintrag: die Orbit-Kamera auf diesem Torpedo, wie die Kamera-Taste auf der Karte (nochmal Doppelklick: zurück).",
-                         "<b>Torpedo run timers</b>\nOn: each torpedo launched gets a torpedo and a clock near the top of the screen, counting down from its time to impact: worked out at launch from the TDC for that very torpedo, even if its tube wasn't selected (in game time, and in every view). Several torpedoes stack. At 0:00 the entry fades out over a minute. Drag to move them. Double-click an entry: the orbit camera on that torpedo, as with the map's camera button (double-click again to go back).");
+                return T("<b>Torpedo-Laufzeituhren</b>\nAn: Für jeden abgefeuerten Torpedo erscheint oben am Bildschirm ein Torpedo mit einer Uhr, die von seiner Laufzeit herunterzählt: beim Schuss aus den Werten des Vorhaltrechners für genau diesen Torpedo berechnet, auch wenn sein Rohr nicht gewählt war (in Spielzeit, auch in allen anderen Ansichten). Mehrere Torpedos stehen untereinander. Ein Fehlschuss bleibt nach 0:00 stehen, solange der Torpedo noch laufen kann, und verblasst in seiner letzten Minute; ein Treffer, Versager oder Frühzünder blinkt kurz auf (TREFFER / VERSAGER / FRÜHZÜNDER) und verblasst dann über eine Minute. Zum Verschieben ziehen. Doppelklick auf einen Eintrag: die Orbit-Kamera auf diesem Torpedo, wie die Kamera-Taste auf der Karte (nochmal Doppelklick: zurück).",
+                         "<b>Torpedo run timers</b>\nOn: each torpedo launched gets a torpedo and a clock near the top of the screen, counting down from its time to impact: worked out at launch from the TDC for that very torpedo, even if its tube wasn't selected (in game time, and in every view). Several torpedoes stack. A miss stays after 0:00 for as long as the torpedo can still run, fading over its last minute; a hit, dud or premature detonation flashes up (IMPACT / DUD / PREMATURE), then fades out over a minute. Drag to move them. Double-click an entry: the orbit camera on that torpedo, as with the map's camera button (double-click again to go back).");
             }
         }
 
@@ -606,6 +606,12 @@ namespace ScopeTdcControls
 
         // ---- TRUE bearing counter ----
         public static string TrueLabel { get { return T("RW", "TRUE"); } }
+        public static string CalloutImpact { get { return T("TREFFER", "IMPACT"); } }
+        public static string CalloutDud { get { return T("VERSAGER", "DUD"); } }
+        public static string CalloutPremature { get { return T("FRÜHZÜNDER", "PREMATURE"); } }
+        public static string TimerImpact { get { return T("Treffer (Laufzeit in Klammern)", "Hit (time it ran in brackets)"); } }
+        public static string TimerDud { get { return T("Versager (Laufzeit in Klammern)", "Dud (time it ran in brackets)"); } }
+        public static string TimerPremature { get { return T("Frühzünder (Uhr angehalten)", "Premature detonation (countdown stopped)"); } }
         public static string MenuTrueTitle { get { return T("RECHTWEISENDE PEILUNG", "TRUE BEARING"); } }
         public static string MenuTrueSimple { get { return T("Einfach", "Simple"); } }
         public static string MenuTrueAlways { get { return T("Immer zeigen", "Show always"); } }

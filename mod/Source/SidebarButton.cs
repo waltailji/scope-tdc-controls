@@ -104,21 +104,19 @@ namespace ScopeTdcControls
         {
             try
             {
-                var go = UnityEngine.Object.Instantiate(template.gameObject, template.transform.parent);
+                // copied by hand (UiCopy), not with Instantiate: the game refuses that in its cached copy of
+                // a mod, which then loads only on the launch that compiles it. The stock button's wiring
+                // stays behind: its clicks (every UnityEvent starts empty; SpriteSwapToggle adds its own
+                // listener for the "on" look when it wakes), its event triggers, and its toggle group,
+                // dropped before the copy is switched on.
+                var go = UiCopy.Copy(template.gameObject, template.transform.parent, c => c is EventTrigger);
                 go.name = CloneName;
-                go.SetActive(true);
-                Place(go.transform as RectTransform, template.transform as RectTransform);
 
                 var toggle = go.GetComponent<Toggle>();
                 if (toggle == null) { UnityEngine.Object.Destroy(go); return null; }
-
-                // drop the chronometer's wiring that was copied with it (inspector listeners,
-                // event triggers, toggle group), but keep SpriteSwapToggle's own runtime
-                // listener so the "on" artwork still shows
-                for (int i = 0; i < toggle.onValueChanged.GetPersistentEventCount(); i++)
-                    toggle.onValueChanged.SetPersistentListenerState(i, UnityEventCallState.Off);
                 toggle.group = null;
-                foreach (var trigger in go.GetComponentsInChildren<EventTrigger>(true)) UnityEngine.Object.DestroyImmediate(trigger);
+                go.SetActive(true);
+                Place(go.transform as RectTransform, template.transform as RectTransform);
 
                 // keep the stock tooltip placement, then replace the text with ours
                 Vector3 offset = Vector3.zero;

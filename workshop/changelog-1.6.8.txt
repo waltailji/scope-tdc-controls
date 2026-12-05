@@ -1,0 +1,4 @@
+Scope TDC Controls 1.6.8
+
+- Torpedo run timers: a miss stays up for as long as the torpedo can still run, fading out over its last minute. A hit flashes "IMPACT" (red / yellow), a dud "DUD" (greys), a premature detonation "PREMATURE" (red / yellow), each for a second over the row. The torpedo turns red, grey or yellow, the time shows how long it ran (hit, dud) or stops where it was (premature), and the row fades out over a minute.
+- Loads on every launch, not just the first. From the second launch on, the game loads a saved copy of the mod and checks it first, and that check refused the way the mod copied the game's sidebar button and found the Torpedo Room mod, so the whole mod was silently skipped. Both now work a different way and behave as before. No need to delete the game's cached mod files any more.

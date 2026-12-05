@@ -1,4 +1,4 @@
-Scope TDC Controls  v1.6.7 (UBOAT 2026.1 patch 21)
+Scope TDC Controls  v1.6.8 (UBOAT 2026.1 patch 21)
 ===================================================
 
 SH3-style TDC readouts and controls in the periscope and UZO views.
@@ -291,7 +291,18 @@ Torpedo run timers (setting "Torpedo run timers", on by default): each
   the gyro angle its tube was set to, whether or not the tube was selected
   (if that can't be done, the drums' value). Hover a row for the torpedo's
   type (G7a T1, G7e T3 FAT, G7es T5...). Several stack,
-  newest at the bottom; at 0:00 a row fades out over a minute. Shown in every
+  newest at the bottom. How a row ends:
+    miss       at 0:00 it stays (time in red) for as long as the torpedo can
+               still run, fading out over its last minute of run
+    hit        "IMPACT" flashes red / yellow over the row for a second; the
+               torpedo turns red and the time shows how long it ran, in
+               brackets; then the row fades out over a minute
+    dud        "DUD" flashes in greys; the torpedo turns grey, the time it ran
+               in brackets; fading out over a minute
+    premature  the magnetic pistol went off on its own: "PREMATURE" flashes
+               red / yellow, the torpedo turns yellow and the countdown stops
+               where it was; fading out over a minute
+  Shown in every
   view, counted in game time (time compression speeds them up). Drag to move
   (TimersX / TimersY in the settings file).
   Double-click a row: the game's orbit camera on that torpedo, as with the
@@ -309,6 +320,15 @@ game's raise/lower control and these buttons; the keys still raise and lower
 the periscope.
 
 Version history
+  1.6.8 Torpedo run timers: a miss stays up for as long as the torpedo can
+       run, fading over its last minute. A hit flashes "IMPACT" (red /
+       yellow), a dud "DUD" (greys), a premature detonation "PREMATURE" (red /
+       yellow), each for a second over the row; the torpedo turns red, grey or
+       yellow, the time shows how long it ran (hit, dud) or stops (premature),
+       and the row fades out over a minute. Loads on every launch, not just
+       the first: the game's check of its cached copy of the mod refused how
+       the sidebar button was copied and how Torpedo Room was found, and
+       silently skipped the mod.
   1.6.7 New look for the control panel, settings and digital counters, as on
        the Ships in Sight! panel: dark, see-through, rounded corners (smaller
        on the counters), grey buttons that turn gold when on. Tooltips, the

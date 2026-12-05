@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using HarmonyLib;
 using TMPro;
 using UBOAT.Game.Core.Mods;
 using UBOAT.Game.Scene.Entities;
@@ -15,8 +16,20 @@ namespace ScopeTdcControls
     /// <summary>
     /// Torpedo run timers, Silent Hunter style: when a torpedo leaves one of our tubes, a row with
     /// a torpedo picture and a countdown from the time-to-impact counter's value at that moment
-    /// appears near the top of the screen. Several torpedoes stack, newest at the bottom. At 0:00
-    /// the row fades out over a minute and leaves the stack.
+    /// appears near the top of the screen. Several torpedoes stack, newest at the bottom.
+    ///
+    /// How a row ends:
+    ///  - a miss: at 0:00 it stays (in red) for as long as the torpedo can still run, fading out
+    ///    over its last minute of run, and leaves the stack when the run is spent;
+    ///  - a hit (the game's Torpedo.Detonate(true): contact or magnetic, under the keel): "IMPACT"
+    ///    flashes red / yellow over the row for a second, popping in; the torpedo turns red and the
+    ///    time shows how long it actually ran, in brackets; then the row fades out over a minute;
+    ///  - a dud (Torpedo.ReportAsDud): "DUD" flashes in greys, the torpedo turns grey, the time it
+    ///    ran in brackets, fading out over a minute;
+    ///  - a premature (the magnetic pistol going off on its own: Detonate(false)): "PREMATURE"
+    ///    flashes red / yellow, the torpedo turns yellow and the countdown stops where it was;
+    ///    fading out over a minute.
+    /// A row whose torpedo couldn't be followed fades out over a minute from 0:00, as before.
     ///
     /// The stack has its own overlay, so it stays on screen in every view (map, interior, scope),
     /// hidden only with the game's menus, loading screens and with the game UI hidden. The
@@ -36,6 +49,56 @@ namespace ScopeTdcControls
             if (!LaunchTime(tube, torpedo, out seconds)) seconds = impactSeconds;
             if (!(seconds >= 1f)) return;    // no time to count down
             TorpedoTimerHud.Ensure().Add(Mathf.Min(seconds, ImpactTimeMax), torpedo, tube);
+        }
+
+        enum TorpedoOutcome { None, Impact, Dud, Premature }
+
+        /// <summary>One of our torpedoes hit, was a dud or went off early (from the Torpedo patches below).</summary>
+        static void OnTorpedoOutcome(Torpedo torpedo, TorpedoOutcome outcome)
+        {
+            try { TorpedoTimerHud.Outcome(torpedo, outcome); }
+            catch (Exception e) { Debug.LogException(e); }
+        }
+
+        /// <summary>
+        /// Seconds of run the torpedo has left (game time), as the game ends a run: its range (else
+        /// its blueprint's, else 15 km) less the distance it has run, at its speed. +inf if unknown.
+        /// </summary>
+        static float RunLeft(Torpedo t)
+        {
+            try
+            {
+                float range = t.Range;
+                if (!(range > 0f))
+                {
+                    var se = t.SandboxEntity;
+                    var bp = se != null ? se.Blueprint : null;
+                    range = bp != null ? (float)bp.Range * 1000f : 0f;
+                    if (!(range > 0f)) range = 15000f;
+                }
+                float speed = t.Velocity;
+                if (!(speed > 0.5f)) return float.PositiveInfinity;
+                return (range - t.PassedDistance) / speed;
+            }
+            catch { return float.PositiveInfinity; }
+        }
+
+        /// <summary>The game's detonation: true after a hit on a ship (contact or magnetic), false = the magnetic pistol going off by itself.</summary>
+        [HarmonyPatch(typeof(Torpedo), "Detonate")]
+        static class Torpedo_Detonate_Patch
+        {
+            static void Prefix(Torpedo __instance, bool __0, bool ___detonated)
+            {
+                if (___detonated) return; // once
+                OnTorpedoOutcome(__instance, __0 ? TorpedoOutcome.Impact : TorpedoOutcome.Premature);
+            }
+        }
+
+        /// <summary>The game's dud (the pistol failed on hitting); the end of a run sets its flag without this.</summary>
+        [HarmonyPatch(typeof(Torpedo), "ReportAsDud")]
+        static class Torpedo_ReportAsDud_Patch
+        {
+            static void Prefix(Torpedo __instance) { OnTorpedoOutcome(__instance, TorpedoOutcome.Dud); }
         }
 
         static bool LaunchTime(TorpedoLauncher tube, Torpedo torpedo, out float seconds)
@@ -86,7 +149,17 @@ namespace ScopeTdcControls
         sealed class TorpedoTimerHud : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
         {
             const float RowH = 22f, RowGap = 3f, IconH = 13f, TextW = 46f, PadX = 6f;
-            const float FadeTime = 60f;      // real seconds after 0:00
+            const float FadeTime = 60f;      // real seconds after 0:00 (or after a hit, dud or premature)
+            const float RunFadeTime = 60f;   // a miss fades over its torpedo's last minute of run (game time)
+            const float FlashTime = 1f;      // the IMPACT / DUD / PREMATURE callout, real seconds
+            const float PopTime = 0.2f;      // the callout pops in over this long
+            static readonly Color IconImpact = new Color(1f, 0.28f, 0.22f, 1f);
+            static readonly Color IconDud = new Color(0.55f, 0.55f, 0.55f, 1f);
+            static readonly Color IconPremature = new Color(1f, 0.84f, 0.22f, 1f);
+            static readonly Color FlashRed = new Color(1f, 0.18f, 0.12f, 1f);
+            static readonly Color FlashYellow = new Color(1f, 0.88f, 0.2f, 1f);
+            static readonly Color FlashLightGrey = new Color(0.88f, 0.88f, 0.86f, 1f);
+            static readonly Color FlashDarkGrey = new Color(0.45f, 0.45f, 0.45f, 1f);
             static readonly Color PlateColor = new Color(0.03f, 0.03f, 0.03f, 0.62f);
             static readonly Color ChasePlateColor = new Color(0.10f, 0.22f, 0.30f, 0.80f); // the torpedo the camera follows
             static readonly Color TimeColor = new Color(0.95f, 0.93f, 0.86f, 1f);
@@ -107,9 +180,14 @@ namespace ScopeTdcControls
                 public string Type = "";      // its type (G7e T3 FAT...), for the hover popup
                 public bool Chased;
                 public TextMeshProUGUI Time;
+                public Image Icon;
+                public float LaunchedAt;      // game time it left the tube
                 public float EndsAt;          // game time of the expected hit
-                public float ExpiredAt = -1f; // real time it reached 0:00
+                public float ExpiredAt = -1f; // real time it reached 0:00 (or its torpedo was lost): fading from then
                 public int Shown = -1;
+                public TorpedoOutcome Outcome;
+                public float OutcomeAt;       // real time of the hit, dud or premature
+                public TextMeshProUGUI Callout;
             }
 
             readonly List<Row> rows = new List<Row>();
@@ -196,6 +274,7 @@ namespace ScopeTdcControls
                 img.sprite = sprite;
                 img.preserveAspect = true;
                 img.raycastTarget = false;
+                r.Icon = img;
 
                 r.Time = NewText("Time", r.Rect, font, "", 15f, TimeColor);
                 if (fontMaterial != null) r.Time.fontSharedMaterial = fontMaterial;
@@ -208,6 +287,7 @@ namespace ScopeTdcControls
                 r.Rect.pivot = new Vector2(0.5f, 1f);
                 r.Rect.sizeDelta = new Vector2(w, RowH);
 
+                r.LaunchedAt = Time.time;
                 r.EndsAt = Time.time + seconds;
                 rows.Add(r);
                 Layout();
@@ -237,6 +317,83 @@ namespace ScopeTdcControls
                 stack.sizeDelta = new Vector2(w, Mathf.Max(0f, y - RowGap));
             }
 
+            /// <summary>A hit, dud or premature of a torpedo with a timer row: the callout, and the row's colours and time set.</summary>
+            public static void Outcome(Torpedo torpedo, TorpedoOutcome outcome)
+            {
+                if (hud == null || torpedo == null) return;
+                foreach (var r in hud.rows)
+                {
+                    if (!ReferenceEquals(r.Torpedo, torpedo) || r.Outcome != TorpedoOutcome.None) continue;
+                    hud.SetOutcome(r, outcome);
+                    return;
+                }
+            }
+
+            void SetOutcome(Row r, TorpedoOutcome outcome)
+            {
+                r.Outcome = outcome;
+                r.OutcomeAt = Time.unscaledTime;
+                r.Group.alpha = 1f;
+                r.Time.color = TimeColor;
+                float ran = Mathf.Max(0f, Time.time - r.LaunchedAt);
+                if (outcome == TorpedoOutcome.Premature) r.Time.text = Clock(Mathf.Max(0, Mathf.CeilToInt(r.EndsAt - Time.time))); // stopped where it was
+                else r.Time.text = "(" + Clock(Mathf.RoundToInt(ran)) + ")";                                                      // how long it ran
+                r.Icon.color = outcome == TorpedoOutcome.Impact ? IconImpact : outcome == TorpedoOutcome.Dud ? IconDud : IconPremature;
+
+                // the callout over the whole row
+                r.Callout = NewText("Callout", r.Rect, ResolveFont(), outcome == TorpedoOutcome.Impact ? Strings.CalloutImpact
+                                    : outcome == TorpedoOutcome.Dud ? Strings.CalloutDud : Strings.CalloutPremature, 17f, FlashRed);
+                r.Callout.fontStyle = FontStyles.Bold;
+                r.Callout.characterSpacing = 4f;
+                r.Callout.alignment = TextAlignmentOptions.Center;
+                r.Callout.enableAutoSizing = true;
+                r.Callout.fontSizeMin = 9f;
+                r.Callout.fontSizeMax = 17f;
+                r.Callout.outlineWidth = 0.25f;
+                r.Callout.outlineColor = new Color32(0, 0, 0, 220);
+                var cr = r.Callout.rectTransform;
+                cr.anchorMin = Vector2.zero; cr.anchorMax = Vector2.one;
+                cr.offsetMin = new Vector2(2f, 0f); cr.offsetMax = new Vector2(-2f, 0f);
+                if (GyroConfig.DebugLog) Debug.Log(ScopeTdcControlsMod.Tag + " torpedo " + outcome + " after " + ran.ToString("0", CultureInfo.InvariantCulture) + " s");
+            }
+
+            static string Clock(int secs)
+            {
+                return (secs / 60).ToString(CultureInfo.InvariantCulture) + ":" + (secs % 60).ToString("00", CultureInfo.InvariantCulture);
+            }
+
+            /// <summary>
+            /// The callout's first second: it pops in, flashing between its two colours, the plate
+            /// lit in them too; then it goes and the row fades out over a minute. False = faded out.
+            /// </summary>
+            bool AnimateOutcome(Row r)
+            {
+                float t = Time.unscaledTime - r.OutcomeAt;
+                if (r.Callout != null)
+                {
+                    if (t < FlashTime)
+                    {
+                        bool alt = Mathf.FloorToInt(t / 0.125f) % 2 == 1;
+                        Color a, b;
+                        if (r.Outcome == TorpedoOutcome.Dud) { a = FlashLightGrey; b = FlashDarkGrey; }
+                        else { a = FlashRed; b = FlashYellow; }
+                        Color c = alt ? b : a;
+                        float k = Mathf.Clamp01(t / PopTime);
+                        r.Callout.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.6f, 1f, 1f - (1f - k) * (1f - k));
+                        r.Callout.color = new Color(c.r, c.g, c.b, t > FlashTime - 0.15f ? (FlashTime - t) / 0.15f : 1f);
+                        r.Plate.color = Color.Lerp(PlateColor, new Color(c.r * 0.45f, c.g * 0.45f, c.b * 0.45f, 0.85f), 1f - t / FlashTime);
+                        return true;
+                    }
+                    Destroy(r.Callout.gameObject);
+                    r.Callout = null;
+                    r.Plate.color = r.Chased ? ChasePlateColor : PlateColor;
+                }
+                float f = (t - FlashTime) / FadeTime;
+                if (f >= 1f) return false;
+                r.Group.alpha = 1f - Mathf.Clamp01(f);
+                return true;
+            }
+
             void Update()
             {
                 // another save loading, or back to the main menu: these torpedoes belong to the old game
@@ -250,23 +407,36 @@ namespace ScopeTdcControls
                 for (int i = rows.Count - 1; i >= 0; i--)
                 {
                     var r = rows[i];
-                    float left = r.EndsAt - Time.time;
-                    if (left <= 0f && r.ExpiredAt < 0f)
+                    if (r.Outcome != TorpedoOutcome.None)
                     {
-                        r.ExpiredAt = Time.unscaledTime;
-                        r.Time.color = ExpiredColor;
+                        if (!AnimateOutcome(r)) { Destroy(r.Rect.gameObject); rows.RemoveAt(i); removed = true; }
+                        continue;
                     }
+
+                    float left = r.EndsAt - Time.time;
+                    if (left <= 0f && r.Time.color != ExpiredColor) r.Time.color = ExpiredColor;
                     int secs = Mathf.Max(0, Mathf.CeilToInt(left));
                     if (secs != r.Shown)
                     {
                         r.Shown = secs;
-                        r.Time.text = (secs / 60).ToString(CultureInfo.InvariantCulture) + ":" + (secs % 60).ToString("00", CultureInfo.InvariantCulture);
+                        r.Time.text = Clock(secs);
                     }
+
+                    bool following = r.Torpedo != null && r.Torpedo;   // still running
+                    bool lost = !following && r.ExpiredAt < 0f && (!ReferenceEquals(r.Torpedo, null) || left <= 0f);
+                    if (lost) r.ExpiredAt = Time.unscaledTime;          // gone (or never found, at 0:00): a minute's fade
                     if (r.ExpiredAt >= 0f)
                     {
                         float f = (Time.unscaledTime - r.ExpiredAt) / FadeTime;
                         if (f >= 1f) { Destroy(r.Rect.gameObject); rows.RemoveAt(i); removed = true; continue; }
                         r.Group.alpha = 1f - f;
+                    }
+                    else if (following)
+                    {
+                        // a miss: shown for as long as it can run, fading over its last minute
+                        float run = RunLeft(r.Torpedo);
+                        if (run <= 0f) { Destroy(r.Rect.gameObject); rows.RemoveAt(i); removed = true; continue; }
+                        r.Group.alpha = run < RunFadeTime ? run / RunFadeTime : 1f;
                     }
                 }
                 if (removed) Layout();
@@ -276,7 +446,7 @@ namespace ScopeTdcControls
                 foreach (var r in rows)
                 {
                     bool chased = TorpedoChaseCam.IsChasing(r.Torpedo);
-                    if (chased != r.Chased) { r.Chased = chased; r.Plate.color = chased ? ChasePlateColor : PlateColor; }
+                    if (chased != r.Chased && r.Callout == null) { r.Chased = chased; r.Plate.color = chased ? ChasePlateColor : PlateColor; }
                 }
                 canvas.enabled = rows.Count > 0 && !hidden;
                 if (!dragging) Place();
@@ -325,6 +495,10 @@ namespace ScopeTdcControls
             {
                 if (tip == null || r == null) return;
                 string type = r.Type.Length > 0 ? "<b>" + r.Type + "</b>" : "<b>" + Strings.TorpedoWord + "</b>";
+                string outcome = r.Outcome == TorpedoOutcome.Impact ? Strings.TimerImpact
+                               : r.Outcome == TorpedoOutcome.Dud ? Strings.TimerDud
+                               : r.Outcome == TorpedoOutcome.Premature ? Strings.TimerPremature : null;
+                if (outcome != null) type += "\n" + outcome;
                 string text = type + "\n<size=11>" + Strings.TimerDoubleClick + "</size>";
                 tipText.text = text;
                 Vector2 pref = tipText.GetPreferredValues(text);
